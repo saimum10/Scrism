@@ -1,0 +1,342 @@
+PROJECT name :Scrism, MASTER PROMPT Portable Android Screen & Camera Mirroring for
+Linux
+
+1.  PROJECT OVERVIEW
+
+আমি একটি নিজস্ব Portable Android-to-Linux Screen Mirroring ও Camera
+Mirroring Application তৈরি করবো ।  এমন ভাবে বানাবে যাতে দেখে মনে না হয় যেন AI দিয়ে বানানো , ui সে অনুযায়ী proffessional  ভাবে সিম্পল ওয়ে তে বানাবে ।
+
+এই অ্যাপটি Scrcpy-এর ওপেন-সোর্স প্রযুক্তি ব্যবহার করবে।  এটি Scrcpy-এর মূল Engine ব্যবহার করে তার
+ওপর একটি সুন্দর, আধুনিক, Lightweight Desktop GUI তৈরি করতে হবে।
+
+অ্যাপটির মূল উদ্দেশ্য হলো Android ফোনের Screen এবং Camera Linux PC-তে ব্যবহার
+করা, নিয়ন্ত্রণ করা এবং প্রয়োজনে Virtual Webcam হিসেবে ব্যবহার করা।
+
+প্রজেক্টটি GitHub Repository-তে থাকবে , Scrcpy সহ যত dependency  লাগে সেগুলা build এর সময় সোর্স থেকে নিবে এবং GitHub Actions ব্যবহার করে
+স্বয়ংক্রিয়ভাবে Build ও Release তৈরি হবে।
+
+2.  CORE REQUIREMENTS
+
+-   USB এবং Wi-Fi উভয় পদ্ধতিতে সংযোগ করা যাবে।
+-   Android 12+ Camera Mirroring-এর জন্য সমর্থন রাখতে হবে।
+-   ফোনে কোনো  Application Install করা লাগবে না। 
+
+PC-তে একটি সম্পূর্ণ potable GUI Application থাকবে।
+
+অ্যাপটি Portable হতে হবে। ব্যবহারকারী ZIP/TAR ফাইল Extract করে সরাসরি GUI
+Launcher চালু করতে পারবেন।
+
+প্রয়োজনীয় User-space Dependency অ্যাপের Bundle-এর ভেতরে রাখতে হবে।
+
+ব্যবহারকারীকে আলাদাভাবে Scrcpy বা অন্যান্য সাধারণ Runtime
+Dependency Install করা লাগবে না।
+
+তবে Linux Kernel-নির্ভর Feature-এর ক্ষেত্রে প্রয়োজনীয় Kernel Support আগে
+থেকে থাকতে পারে—এটি GUI-তে পরিষ্কারভাবে দেখাতে হবে।
+
+3.  GUI FEATURES
+
+A. Main Dashboard
+
+-   Connected Android Device List
+-   Device Refresh Button
+-   USB Connection Status
+-   Wi-Fi Connection Status
+-   Current Device Information
+-   Android Version
+-   Connection Type
+-   Application Status
+
+B. Screen Mirroring
+
+-   Android Screen Live Preview
+-   Start / Stop Screen Mirroring
+-   Screen Control
+-   Resolution Selection
+-   FPS Selection
+-   Bitrate Selection
+-   Fullscreen Mode
+-   Window Resize
+-   Screen Rotation
+-   Screenshot Capture
+
+C. Camera Mirroring
+
+-   Front Camera Selection
+-   Back Camera Selection
+-   Camera Live Preview
+-   Start / Stop Camera Mirroring
+-   Camera Resolution Selection
+-   FPS Selection
+-   Bitrate Selection
+-   Camera Orientation
+-   Camera Preview Window
+-   Camera Connection Status
+
+Camera Mirroring এবং Screen Mirroring আলাদাভাবে চালু ও বন্ধ করা যাবে।
+
+D. Virtual Webcam
+
+Android Camera-কে Linux Virtual Webcam হিসেবে ব্যবহার করা যাবে।
+
+উদাহরণ: - /dev/video0 - /dev/video1 - /dev/video2
+
+Features: - Available Video Device List - Virtual Webcam Selection -
+Start Virtual Webcam - Stop Virtual Webcam - Camera Stream Status -
+Resolution ও FPS Configuration
+
+Virtual Webcam-এর জন্য প্রয়োজনীয় v4l2loopback Kernel Module ব্যবহার করতে
+হবে।
+
+গুরুত্বপূর্ণ: Kernel Module-কে সাধারণ User-space Dependency-এর মতো Portable
+Bundle-এ রাখলেই সব Linux Kernel-এ কাজ করবে না। তাই অ্যাপকে Module
+Availability এবং Compatibility পরীক্ষা করতে হবে। Module না থাকলে GUI-তে
+পরিষ্কার Error ও Installation Guidance দেখাতে হবে।
+
+Virtual Webcam না থাকলেও সাধারণ Camera Preview এবং Screen Mirroring কাজ
+করতে হবে।
+
+E. USB Connection
+
+-   USB দিয়ে ফোন Connect
+-   ADB Device Detection
+-   Multiple Device Support
+-   Device Selection
+-   Connection Status
+-   Disconnect Button
+-   Reconnect Option
+
+F. Wi-Fi Connection
+
+-   Wireless Debugging Support
+-   Pairing Code Input
+-   Pairing IP Address
+-   Pairing Port
+-   Connect IP Address
+-   Connection Port
+-   Paired Device Detection
+-   Disconnect
+-   Reconnect
+
+Android-এর Wireless Debugging Pairing এবং সাধারণ ADB TCP/IP
+Connection—দুটির পার্থক্য বিবেচনা করে সঠিক Workflow তৈরি করতে হবে।
+
+G. Settings
+
+-   Default Resolution
+-   Default FPS
+-   Default Bitrate
+-   Default Camera
+-   Default Connection Mode
+-   Preview Settings
+-   Log Settings
+-   Application Theme
+-   Save Configuration
+
+4.  TECHNOLOGY SELECTION
+
+প্রথমে Performance, GUI Quality, Lightweight Design এবং Portability
+বিবেচনা করে Technology নির্বাচন করতে হবে।
+
+প্রস্তাবিত Stack:
+
+-   Main Language: C++20
+-   GUI: Qt 6 Widgets
+-   Build System: CMake
+-   Android Communication: ADB
+-   Screen/Camera Engine: Scrcpy
+-   Video Streaming: Scrcpy Native Streaming
+-   Linux Virtual Webcam: V4L2 + v4l2loopback
+-   Version Control: Git
+-   CI/CD: GitHub Actions
+
+Qt 6 Widgets ব্যবহার করে একটি পরিষ্কার, আধুনিক এবং Lightweight Desktop UI
+তৈরি করতে হবে. এমন ভাবে বানাবে যাতে দেখে মনে না হয় যেন AI দিয়ে বানানো , ui সে অনুযায়ী proffessional ভাবে সিম্পল ওয়ে তে বানাবে ।
+
+অপ্রয়োজনীয় Framework, Heavy Animation এবং অতিরিক্ত Background Process
+ব্যবহার করা যাবে না।
+
+5.  SCRCPY INTEGRATION RULES
+
+Scrcpy-এর মূল Engine নতুন করে তৈরি করা যাবে না।
+
+Official Scrcpy Project-এর Supported Interface ও Features ব্যবহার করতে
+হবে।
+
+Official Repository: https://github.com/Genymobile/scrcpy
+
+নিয়ম:
+
+1.  GUI থেকে Scrcpy এর সব কিছু কন্ট্রোল হবে। 
+
+2.  GUI থেকে Scrcpy-এর Arguments তৈরি করতে হবে।
+
+3.  Process Start, Stop এবং Restart নিয়ন্ত্রণ করতে হবে।
+
+4.  Standard Output ও Standard Error Capture করতে হবে।
+
+5.  Process Crash হলে GUI-তে Error দেখাতে হবে।
+
+6.  Device Disconnect হলে GUI Status Update করতে হবে।
+
+7.   Scrcpy সহ যত dependency  লাগে সেগুলা build এর সময় সোর্স থেকে নিবে এবং GitHub Actions ব্যবহার করে
+স্বয়ংক্রিয়ভাবে Build ও Release তৈরি হবে।
+
+8.  Scrcpy-এর License ও Copyright Notice সংরক্ষণ করতে হবে।
+
+9.  Unsupported Argument বা Feature ব্যবহার করা যাবে না।
+
+10. Scrcpy-এর Internal Code অপ্রয়োজনে Modify করা যাবে না।
+
+11. PORTABLE APPLICATION REQUIREMENTS
+
+প্রজেক্টের সবচেয়ে গুরুত্বপূর্ণ শর্ত হলো Portability।
+
+প্রথম Target: Debian 13 Trixie x86_64
+
+প্রয়োজনীয় Binary ও User-space Library Bundle করতে হবে।
+
+Launcher এমনভাবে তৈরি করতে হবে যেন ব্যবহারকারী Extract করে Double Click
+করলেই GUI চালু করতে পারেন।
+
+অ্যাপের Configuration ও Logs নির্দিষ্ট Folder-এ সংরক্ষণ করতে হবে (যে Folder থেকে পোর্টেবল অ্যাপ চালানো হবে ওইখানে )
+
+Portable Build-এর ক্ষেত্রে Linux glibc Compatibility এবং System-level
+Dependency বিবেচনা করতে হবে।
+
+7.  GITHUB REPOSITORY & CI/CD
+
+সম্পূর্ণ Source Code GitHub Repository-তে থাকবে।
+
+GitHub Actions ব্যবহার করে Build করতে হবে।
+
+প্রথম Release Target: - Debian 13 - x86_64 - Portable TAR.GZ
+
+পরবর্তী Release Target: - Ubuntu x86_64 - Fedora x86_64 - AppImage (যদি
+উপযুক্ত হয়) - Windows Portable ZIP
+
+8. DEVELOPMENT RULES FOR AI
+
+তুমি একজন Senior C++ Desktop Application Developer এবং Linux Systems
+Engineer হিসেবে কাজ করবে।
+
+নিচের নিয়মগুলো কঠোরভাবে অনুসরণ করবে:
+
+1.  প্রথমে পুরো Architecture বুঝবে।
+2.  একবারে একটি Phase সম্পন্ন করবে।
+3.  আগের কাজের Functionality নষ্ট করা যাবে না।
+4.  কোনো Feature Implement না হলে সেটিকে Complete বলে দাবি করা যাবে না।
+5.  Scrcpy-এর Official Documentation অনুসরণ করবে।
+
+
+
+9.  DEVELOPMENT PHASES
+
+প্রজেক্টটি একসঙ্গে সম্পূর্ণ তৈরি করার চেষ্টা করা যাবে না। নিচের Phase অনুযায়ী
+কাজ করতে হবে।
+
+PHASE 1 — Research & Architecture
+
+প্রথমে সম্পূর্ণ Project Architecture তৈরি করো।
+
+কাজ: - Scrcpy Architecture বিশ্লেষণ - Scrcpy-এর Camera ও Screen Mirroring
+Support যাচাই - ADB Integration Design - Qt GUI Architecture - Process
+Management Design - Portable Dependency Strategy - V4L2 Integration
+Design - GitHub Actions Build Strategy
+
+Deliverables: - Architecture Document - Folder Structure - Dependency
+List - Module Diagram - Development Plan
+
+PHASE 2 — Project Foundation
+
+কাজ: - GitHub Repository Structure - CMake Configuration - C++20 Project
+Setup - Qt 6 GUI Setup - Main Window - Sidebar Navigation - Dashboard
+Layout - Theme System - Logging System - Configuration Management
+
+Deliverables: একটি কার্যকর GUI Application, যেখানে সব Navigation এবং
+Basic UI কাজ করবে।
+
+PHASE 3 — ADB & Device Management
+
+কাজ: - ADB Integration - USB Device Detection - Multiple Device
+Detection - Device Selection - Connection Status - Disconnect -
+Reconnect - Device Information
+
+Deliverables: GUI থেকে Android Device Detect এবং Manage করা যাবে।
+
+PHASE 4 — Screen Mirroring
+
+কাজ: - Scrcpy Process Integration - Screen Mirroring Start/Stop -
+Resolution Configuration - FPS Configuration - Bitrate Configuration -
+Screen Preview - Screen Control - Error Handling
+
+Deliverables: GUI থেকে Android Screen Mirroring চালানো ও নিয়ন্ত্রণ করা
+যাবে।
+
+PHASE 5 — Camera Mirroring
+
+কাজ: - Scrcpy Camera Mode Integration - Front Camera Selection - Back
+Camera Selection - Camera Preview - Camera Resolution - FPS
+Configuration - Bitrate Configuration - Start/Stop Controls - Camera
+Error Handling
+
+Deliverables: GUI থেকে Android Front এবং Back Camera Mirroring করা যাবে।
+
+PHASE 6 — Wi-Fi Connection
+
+কাজ: - Wireless Debugging - Pairing Code - Pairing IP/Port - ADB
+Wireless Connection - Device Discovery - Reconnection - Connection
+Status
+
+Deliverables: USB ছাড়াই Wi-Fi-এর মাধ্যমে Android Device Connect করা যাবে।
+
+PHASE 7 — Virtual Webcam
+
+কাজ: - V4L2 Device Detection - v4l2loopback Availability Check - Virtual
+Webcam Device Selection - Camera Stream Output - Resolution/FPS
+Configuration - Start/Stop - Compatibility Check - Error Handling
+
+Deliverables: Android Camera Linux-এর Virtual Webcam হিসেবে ব্যবহার করা
+যাবে।
+
+Kernel Module না থাকলে GUI-তে সঠিক নির্দেশনা দেখাতে হবে।
+
+PHASE 8 — Complete GUI & Optimization
+
+কাজ: - UI Polish - Smooth Navigation - Responsive Layout - Device Status
+Indicators - Better Error Messages - Resource Optimization - Memory
+Management - CPU Usage Optimization - Process Cleanup - Crash Handling
+
+অপ্রয়োজনীয় Animation এবং Background Task বাদ দিতে হবে।
+
+PHASE 9 — Portable Packaging
+
+কাজ: - Scrcpy Binary Bundle - ADB Bundle - Required User-space
+Libraries - Runtime Dependency Check - Launcher Script - Relative Path
+Support - Portable Configuration - License Bundle - TAR.GZ Packaging
+
+Deliverables: একটি Extract-and-Run Portable Package।
+
+PHASE 10 — GitHub Actions & Release
+
+কাজ: - Automated Build Workflow - Build Verification - Portable Artifact
+Creation - Version Management - Release Notes - GitHub Release Upload
+
+Deliverables: GitHub Actions থেকে স্বয়ংক্রিয়ভাবে Portable Release তৈরি
+হবে।
+
+10.  CODE QUALITY REQUIREMENTS
+
+-   Separate UI and Backend Logic
+-   Proper Error Handling
+-   Memory Leak Prevention
+-   Thread-Safe Process Management
+-   No Blocking UI Thread
+-   No Unnecessary Dependencies
+-   No Fake Functionality
+-   No Placeholder Implementation in Final Release
+
+সব দীর্ঘ-running Process এবং Device Detection কাজ Background Thread বা
+উপযুক্ত Asynchronous Mechanism-এ করতে হবে।
+
+GUI যেন Scrcpy Process চলার সময়ও Smooth থাকে।

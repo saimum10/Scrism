@@ -1,0 +1,55 @@
+# Libraries that are NOT copied into the package. One shell pattern per line (matched against
+# the file name). They come from the system the package runs on, because they must match that
+# system's kernel, graphics driver or C library, or because the package is built on the
+# baseline (Debian 13) and "same or newer" is the supported rule for them.
+
+# glibc and the dynamic loader
+ld-linux*.so*
+ld64.so*
+linux-vdso.so*
+linux-gate.so*
+libc.so*
+libm.so*
+libmvec.so*
+libdl.so*
+libpthread.so*
+librt.so*
+libutil.so*
+libresolv.so*
+libnsl.so*
+libanl.so*
+libcrypt.so*
+libthread_db.so*
+libBrokenLocale.so*
+libnss_*.so*
+
+# C++ runtime: built on the baseline, newer systems stay compatible
+libstdc++.so*
+libgcc_s.so*
+
+# Graphics stack: has to match the driver of this computer
+libGL.so*
+libGLX.so*
+libGLdispatch.so*
+libOpenGL.so*
+libEGL.so*
+libGLESv2.so*
+libGLESv1_CM.so*
+libglapi.so*
+libgbm.so*
+libdrm*.so*
+libvulkan.so*
+libwayland-egl.so*
+libva*.so*
+libvdpau*.so*
+libnvidia*.so*
+libxshmfence.so*
+
+# Fonts: the system's font configuration must match its font files
+libfontconfig.so*
+
+# System services and security modules
+libsystemd.so*
+libudev.so*
+libselinux.so*
+libapparmor.so*

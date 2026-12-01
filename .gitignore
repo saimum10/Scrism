@@ -1,0 +1,9 @@
+/build/
+/data/
+.cache/
+.vscode/
+.idea/
+*.user
+compile_commands.json
+/dist/
+/work/

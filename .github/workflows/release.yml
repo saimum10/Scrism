@@ -1,0 +1,309 @@
+name: Release
+
+# Builds the portable package (Scrism-<version>-linux-x86_64.tar.gz) from source, checks it in a
+# clean Debian 13 container and adds it to a DRAFT GitHub Release. Nothing is published until you
+# open the draft on GitHub and press "Publish release".
+#
+#   Actions > Release > Run workflow     choose the branch, type the tag (v0.10.0), run
+#   git push origin v0.10.0              the same, started by a tag
+#
+# The version is the tag you give: v1.2.3, or v1.2.3-rc1 for a pre-release. The build sets it in
+# the program and the package name; CMakeLists.txt does not have to say the same. The notes come
+# from the CHANGELOG.md section of the version, if there is one. See docs/RELEASE.md.
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag = the version, e.g. v1.0.0 or v1.0.0-rc1 (a suffix makes it a pre-release)'
+        type: string
+        required: true
+      server_source:
+        description: 'Where the scrcpy-server file comes from'
+        type: choice
+        default: source
+        options:
+          - source     # built from the pinned scrcpy source with Gradle (the default)
+          - prebuilt   # scrcpy's official release file, SHA-256 checked (fallback)
+      create_draft:
+        description: 'Add the package to a draft release (untick for a build-only test)'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  # ---- what is being released ----------------------------------------------------------------
+  prepare:
+    name: Version
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      release: ${{ steps.v.outputs.release }}
+      tag: ${{ steps.v.outputs.tag }}
+      prerelease: ${{ steps.v.outputs.prerelease }}
+      epoch: ${{ steps.v.outputs.epoch }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Work out the version
+        id: v
+        env:
+          # A tag push uses the tag; a manual run uses the tag typed into the form.
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          release=$(packaging/release/version.sh parse-tag "$TAG")
+          prerelease=$(packaging/release/version.sh prerelease "$TAG")
+          {
+              echo "release=$release"
+              echo "tag=$TAG"
+              echo "prerelease=$prerelease"
+              echo "epoch=$(git log -1 --format=%ct)"
+          } >>"$GITHUB_OUTPUT"
+          echo "Release $release, tag $TAG (pre-release: $prerelease)"
+
+  # ---- scrcpy-server: built the way scrcpy's own release workflow builds it ------------------------
+  server:
+    name: scrcpy-server
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      source: ${{ steps.build.outputs.source }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: zulu
+          java-version: '17'
+
+      - name: Get the pinned scrcpy source
+        run: third_party/fetch-scrcpy.sh work/scrcpy-src
+
+      - name: Build scrcpy-server
+        id: build
+        env:
+          GRADLE: gradle   # the Gradle of the runner image, as in scrcpy's own workflow
+          SERVER_SOURCE: ${{ inputs.server_source || 'source' }}
+        run: |
+          set -euo pipefail
+          opt=
+          [ "$SERVER_SOURCE" = prebuilt ] && opt=--prebuilt
+          third_party/build-server.sh work/scrcpy-src work/out/scrcpy-server $opt | tee work/server.log
+          case $(tail -n1 work/server.log) in
+              "server-source: built from source") echo "source=built from source" >>"$GITHUB_OUTPUT" ;;
+              "server-source: official prebuilt") echo "source=official prebuilt (SHA-256 checked)" >>"$GITHUB_OUTPUT" ;;
+              *) echo "unexpected output of build-server.sh" >&2; exit 1 ;;
+          esac
+
+      - name: Upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: scrcpy-server
+          path: work/out/scrcpy-server
+          if-no-files-found: error
+          retention-days: 7
+
+  # ---- scrcpy, adb, Scrism and the package, on the Debian 13 baseline -------------------------------
+  build:
+    name: Build package
+    needs: [prepare, server]
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    timeout-minutes: 120
+    env:
+      RELEASE: ${{ needs.prepare.outputs.release }}
+      SOURCE_DATE_EPOCH: ${{ needs.prepare.outputs.epoch }}
+    steps:
+      - name: Install git
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends ca-certificates git
+
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set the version
+        # The version you gave is the version of the program (SCRISM_VERSION) and of the package.
+        run: packaging/release/version.sh set "${RELEASE%%-*}"
+
+      - name: Install build dependencies
+        run: packaging/release/install-build-deps.sh --scrism --scrcpy --package
+
+      - name: Get the pinned scrcpy source
+        run: third_party/fetch-scrcpy.sh work/scrcpy-src
+
+      - name: Download scrcpy-server
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: scrcpy-server
+          path: work/server
+
+      - name: Build scrcpy and adb (SDL, dav1d, FFmpeg and libusb from source)
+        run: third_party/build-scrcpy.sh work/scrcpy-src work/server/scrcpy-server work/scrcpy-out
+
+      - name: Build and test Scrism
+        run: |
+          cmake --preset release
+          cmake --build --preset release
+          ctest --preset release
+
+      - name: Make the package
+        env:
+          SERVER_SOURCE: ${{ needs.server.outputs.source }}
+        run: |
+          set -euo pipefail
+          . third_party/versions.env
+          packaging/bundle.sh --build-dir build/release \
+              --scrcpy-prefix work/scrcpy-out/prefix \
+              --platform-tools work/scrcpy-out/platform-tools \
+              --scrcpy-src work/scrcpy-out/scrcpy-src \
+              --static-licenses work/scrcpy-out/static-licenses \
+              --version "$RELEASE" --out dist --strict-licenses \
+              --build-info "scrism-commit: $GITHUB_SHA" \
+              --build-info "scrcpy-source: $SCRCPY_TAG ($SCRCPY_COMMIT), built here, no changes" \
+              --build-info "scrcpy-server: $SERVER_SOURCE" \
+              --build-info "built on: Debian 13 (trixie) container"
+
+      - name: Check the package here
+        run: packaging/verify-bundle.sh "dist/Scrism-$RELEASE-linux-x86_64.tar.gz"
+
+      - name: Upload the package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package
+          path: |
+            dist/*.tar.gz
+            dist/*.tar.gz.sha256
+          if-no-files-found: error
+          retention-days: 30
+
+  # ---- the package alone, on a system that has only what a desktop has ------------------------------
+  verify:
+    name: Check in a clean container
+    needs: [prepare, build]
+    runs-on: ubuntu-latest
+    container: debian:trixie-slim
+    timeout-minutes: 20
+    steps:
+      - name: Install what every desktop has
+        # The graphics stack and fontconfig are the system's, not the package's
+        # (packaging/excludelist.txt). Nothing else is installed: no Qt, no scrcpy, no adb.
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends ca-certificates tar gzip \
+              libgl1 libegl1 libopengl0 libfontconfig1 libudev1 fonts-dejavu-core
+
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Download the package
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package
+          path: dist
+
+      - name: Verify
+        run: packaging/verify-bundle.sh dist/Scrism-*-linux-x86_64.tar.gz
+
+      - name: Start it (offscreen)
+        run: packaging/smoke-test.sh dist/Scrism-*-linux-x86_64.tar.gz
+
+  # ---- release notes, from CHANGELOG.md and the package ---------------------------------------------
+  notes:
+    name: Release notes
+    needs: [prepare, verify]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Download the package
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package
+          path: dist
+
+      - name: Write the notes
+        env:
+          RELEASE: ${{ needs.prepare.outputs.release }}
+        run: |
+          packaging/release/release-notes.sh "$RELEASE" \
+              --archive "dist/Scrism-$RELEASE-linux-x86_64.tar.gz" \
+              --repo "$GITHUB_REPOSITORY" --allow-missing >release-notes.md
+          cat release-notes.md >>"$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the notes
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-notes
+          path: release-notes.md
+          if-no-files-found: error
+          retention-days: 30
+
+  # ---- draft GitHub Release --------------------------------------------------------------------
+  publish:
+    name: Add to draft release
+    needs: [prepare, notes]
+    if: github.event_name == 'push' || inputs.create_draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Download the package
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package
+          path: dist
+
+      - name: Download the notes
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-notes
+          path: notes
+
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          RELEASE: ${{ needs.prepare.outputs.release }}
+          PRERELEASE: ${{ needs.prepare.outputs.prerelease }}
+          REF_TYPE: ${{ github.ref_type }}
+        run: |
+          set -euo pipefail
+          # A draft left by an earlier run of this tag is replaced. A published release is never touched.
+          if state=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null); then
+              if [ "$state" = true ]; then
+                  gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --yes
+              else
+                  echo "Release $TAG is already published; delete it first if you want to build it again." >&2
+                  exit 1
+              fi
+          fi
+          flags=()
+          [ "$PRERELEASE" = true ] && flags+=(--prerelease)
+          # The tag exists for a tag push; for a manual run it is created, on this commit, when you publish.
+          if [ "$REF_TYPE" = tag ]; then flags+=(--verify-tag); fi
+          gh release create "$TAG" \
+              "dist/Scrism-$RELEASE-linux-x86_64.tar.gz" \
+              "dist/Scrism-$RELEASE-linux-x86_64.tar.gz.sha256" \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "Scrism $RELEASE" \
+              --notes-file notes/release-notes.md \
+              --target "$GITHUB_SHA" \
+              --draft \
+              "${flags[@]}"
+          echo "Draft release for $TAG created. Open it on GitHub and press Publish release." >>"$GITHUB_STEP_SUMMARY"

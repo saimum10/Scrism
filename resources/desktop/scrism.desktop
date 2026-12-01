@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Scrism
+GenericName=Android screen and camera mirroring
+Comment=Mirror an Android screen or camera to the desktop
+Exec=scrism
+Icon=scrism
+Terminal=false
+Categories=Utility;
+Keywords=android;scrcpy;mirror;screen;camera;webcam;
+StartupWMClass=scrism
