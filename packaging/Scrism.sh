@@ -4,8 +4,12 @@
 #   ./Scrism [scrism options]        start Scrism
 #   ./Scrism --check [--quiet]       check what Scrism needs, print it and exit
 #   ./Scrism --create-shortcut       add a menu entry that points at this folder
-#   ./Scrism --remove-shortcut       remove that menu entry
+#   ./Scrism --remove-shortcut       remove that menu entry (and stop re-adding it)
 #   ./Scrism --help-launcher         this text
+#
+# The first start writes that menu entry by itself (and updates it after the folder was
+# moved): GNOME and other desktops take the taskbar icon from it. Turn this off with
+# SCRISM_NO_AUTO_SHORTCUT=1 or by running --remove-shortcut once.
 #
 # Everything is found relative to this file, so the folder can be moved or renamed.
 # Environment: SCRISM_SKIP_CHECK=1 starts without the start-up check,
@@ -104,7 +108,22 @@ create_shortcut() {
     } >"$dir/$SHORTCUT_NAME" || return 1
     chmod 644 "$dir/$SHORTCUT_NAME"
     have update-desktop-database && update-desktop-database "$dir" 2>/dev/null
+    rm -f "$ROOT/share/scrism/no-auto-shortcut" 2>/dev/null
     echo "Menu entry written: $dir/$SHORTCUT_NAME"
+}
+
+# Called on every normal start. Writes the menu entry when it is missing or points at another
+# folder, unless the user turned that off. Never prints and never stops the start.
+ensure_shortcut() {
+    [ -n "${SCRISM_NO_AUTO_SHORTCUT:-}" ] && return 0
+    [ -e "$ROOT/share/scrism/no-auto-shortcut" ] && return 0
+    [ -n "${HOME:-}${XDG_DATA_HOME:-}" ] || return 0
+    file=${XDG_DATA_HOME:-$HOME/.local/share}/applications/$SHORTCUT_NAME
+    if [ -f "$file" ] && grep -qxF "Exec=\"$ROOT/Scrism\"" "$file" 2>/dev/null; then
+        return 0
+    fi
+    create_shortcut >/dev/null 2>&1 || true
+    return 0
 }
 
 remove_shortcut() {
@@ -114,13 +133,15 @@ remove_shortcut() {
     else
         echo "No menu entry at $file"
     fi
+    # Remembered inside the folder, so the next start does not write the entry again.
+    : >"$ROOT/share/scrism/no-auto-shortcut" 2>/dev/null || true
 }
 
 case ${1:-} in
     --create-shortcut) create_shortcut; exit $? ;;
     --remove-shortcut) remove_shortcut; exit $? ;;
     --help-launcher)
-        sed -n '2,12p' "$ROOT/Scrism" | sed 's/^# \{0,1\}//'
+        sed -n '2,17p' "$ROOT/Scrism" | sed 's/^# \{0,1\}//'
         exit 0
         ;;
 esac
@@ -201,5 +222,14 @@ if [ -n "$check" ]; then
 (exit code $rc) A missing or too old system library is the usual cause; the message above names it." ;;
     esac
 fi
+
+# A normal start (one that opens the window) makes sure the menu entry exists.
+window=1
+for a in "$@"; do
+    case $a in
+        --check|--version|-v|--help|-h|--help-all) window= ;;
+    esac
+done
+[ -n "$window" ] && ensure_shortcut
 
 exec "$BIN" "$@"

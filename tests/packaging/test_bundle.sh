@@ -13,6 +13,7 @@ done
 
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
+export SCRISM_NO_AUTO_SHORTCUT=1   # the launcher tests must not write into the real home folder
 fails=0
 ok()  { echo "  ok    $*"; }
 bad() { echo "  FAIL  $*"; fails=$((fails + 1)); }
@@ -183,8 +184,16 @@ chmod -x "$S/bin/scrism"
 out=$("$S/Scrism" 2>&1)
 [ "$out" = "GUI started" ] && ok "repairs lost execute permission" || bad "chmod repair: $out"
 
-XDG_DATA_HOME="$T/xdg" "$S/Scrism" --create-shortcut >/dev/null 2>&1
 f=$T/xdg/applications/scrism-portable.desktop
+env -u SCRISM_NO_AUTO_SHORTCUT XDG_DATA_HOME="$T/xdg" SCRISM_SKIP_CHECK=1 "$S/Scrism" >/dev/null 2>&1
+{ [ -f "$f" ] && grep -qF "Exec=\"$S/Scrism\"" "$f"; } && ok "a normal start writes the menu entry" || bad "auto shortcut missing"
+rm -f "$f"
+env -u SCRISM_NO_AUTO_SHORTCUT XDG_DATA_HOME="$T/xdg" "$S/Scrism" --version >/dev/null 2>&1
+[ ! -e "$f" ] && ok "--version does not write a menu entry" || bad "--version wrote a menu entry"
+env -u SCRISM_NO_AUTO_SHORTCUT XDG_DATA_HOME="$T/xdg" "$S/Scrism" --remove-shortcut >/dev/null 2>&1
+env -u SCRISM_NO_AUTO_SHORTCUT XDG_DATA_HOME="$T/xdg" SCRISM_SKIP_CHECK=1 "$S/Scrism" >/dev/null 2>&1
+[ ! -e "$f" ] && ok "after --remove-shortcut a start does not write it again" || bad "entry re-added after remove"
+XDG_DATA_HOME="$T/xdg" "$S/Scrism" --create-shortcut >/dev/null 2>&1
 { [ -f "$f" ] && grep -qF "Exec=\"$S/Scrism\"" "$f"; } && ok "menu entry points at the current folder, quoted" || bad "shortcut content"
 XDG_DATA_HOME="$T/xdg" "$S/Scrism" --remove-shortcut >/dev/null 2>&1
 [ ! -e "$f" ] && ok "menu entry is removed again" || bad "shortcut not removed"

@@ -10,6 +10,9 @@
   The name is announced only when that `.desktop` file exists, so a portable folder started by
   double click (no menu entry) keeps the window's own icon instead of a generic one, and the
   application icon is built from loaded pixmaps so X11 always receives `_NET_WM_ICON`.
+  GNOME takes the taskbar icon from the menu entry, so the launcher now writes
+  `scrism-portable.desktop` itself on a normal start (and fixes it after the folder was
+  moved). `./Scrism --remove-shortcut` or `SCRISM_NO_AUTO_SHORTCUT=1` turns that off.
 * Process cleanup: helper processes (such as adb commands) that scrcpy leaves behind no longer
   outlive it. `PR_SET_PDEATHSIG` signals only scrcpy itself, and `stop()` signalled only scrcpy
   too, so a helper in scrcpy's process group could stay running after scrcpy ended on its own, after
