@@ -2,6 +2,29 @@
 
 ## Unreleased
 
+* Portable package: the taskbar showed a generic icon. The window announced itself as
+  `scrism`, but the menu entry written by `--create-shortcut` is `scrism-portable.desktop`, so
+  Wayland shells and KDE/GNOME could not match the two. The launcher now sets
+  `SCRISM_DESKTOP_ID=scrism-portable` and the application uses it as its desktop file name
+  (installed packages keep `scrism`). Run `./Scrism --create-shortcut` once so the entry exists.
+  The name is announced only when that `.desktop` file exists, so a portable folder started by
+  double click (no menu entry) keeps the window's own icon instead of a generic one, and the
+  application icon is built from loaded pixmaps so X11 always receives `_NET_WM_ICON`.
+* Process cleanup: helper processes (such as adb commands) that scrcpy leaves behind no longer
+  outlive it. `PR_SET_PDEATHSIG` signals only scrcpy itself, and `stop()` signalled only scrcpy
+  too, so a helper in scrcpy's process group could stay running after scrcpy ended on its own, after
+  a normal stop, or after Scrism was killed.
+  * `ProcessRunner`: when scrcpy is gone, helpers still in its group get `SIGTERM`, and `SIGKILL`
+    after `helperStopTimeoutMs` (1.5 s). `finished()` waits for them (state `Stopping`); when there
+    are none it comes at once, as before. The destructor and `stopAndWait()` do the same.
+  * `ChildRegistry::cleanupStale()` now also ends the group of a recorded scrcpy whose leader is
+    already gone (the usual state after a killed Scrism); before, such a group was skipped.
+  * New `core/ProcessGroup`: finds the members of a group or session in `/proc`, only those that
+    started no earlier than scrcpy, and only while the group id is still in use, so a reused pid is
+    never signalled. A helper that started a session of its own on purpose (the adb server) is not
+    touched. `ProcStat` has the session id now.
+  * The child setup checks `getppid()` after `PR_SET_PDEATHSIG`: if Scrism died between `fork()` and
+    that call, the kernel would never signal the child, so it exits instead.
 * Connection > Wireless debugging: a QR code icon next to "1. Pair" opens a dialog with a QR
   code. On the phone, "Pair device with QR code" scans it; Scrism finds the pairing service the
   phone announces and runs `adb pair` by itself, so no IP address, port or code has to be typed.

@@ -12,7 +12,9 @@ namespace scrism {
 //     handler can use it.
 //   * With a state file, the list is mirrored on disk, so the next start can end children
 //     that a crashed or killed Scrism left behind (cleanupStale()).
-//   * ProcessRunner also asks the kernel to end a child when Scrism dies (PDEATHSIG).
+//   * ProcessRunner also asks the kernel to end a child when Scrism dies (PDEATHSIG). That
+//     signal reaches the child only, not the helpers it started, so cleanupStale() also ends
+//     a group whose leader is already gone (see ProcessGroup).
 class ChildRegistry {
 public:
     static constexpr int kMaxChildren = 16;
@@ -38,7 +40,8 @@ public:
 
     // Ends the children listed in a state file that an earlier run left behind and deletes
     // the file. A listed process is only touched when its pid, its start time and its
-    // process group still match what was recorded, so a reused pid is never hit.
+    // process group still match what was recorded, so a reused pid is never hit. When the
+    // program itself is gone but helpers of its group are still running, those are ended.
     // Waits at most graceMs for a program to follow SIGTERM before it uses SIGKILL.
     static QList<Stale> cleanupStale(const QString& stateFile, int graceMs = 1500);
 };

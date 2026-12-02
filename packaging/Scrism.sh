@@ -22,7 +22,8 @@ ROOT=$(cd "$(dirname -- "$self")" 2>/dev/null && pwd -P) || {
     exit 1
 }
 BIN=$ROOT/bin/scrism
-SHORTCUT_NAME=scrism-portable.desktop
+DESKTOP_ID=scrism-portable
+SHORTCUT_NAME=$DESKTOP_ID.desktop
 
 # ---------------------------------------------------------------------------------------
 # Messages. From a terminal they go to stderr. Without one (double click) a dialog is shown
@@ -162,7 +163,10 @@ fi
 
 LD_LIBRARY_PATH=$ROOT/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
 QT_PLUGIN_PATH=$ROOT/plugins
-export LD_LIBRARY_PATH QT_PLUGIN_PATH
+# The window reports this as its application id, so the taskbar can match it with the
+# menu entry written by --create-shortcut and show the Scrism icon.
+SCRISM_DESKTOP_ID=$DESKTOP_ID
+export LD_LIBRARY_PATH QT_PLUGIN_PATH SCRISM_DESKTOP_ID
 
 # ---------------------------------------------------------------------------------------
 # Start-up check. Options that do not open a window skip it (--check prints it itself).

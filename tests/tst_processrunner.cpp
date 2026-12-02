@@ -1,12 +1,16 @@
 #include "FakeScrcpyProgram.h"
+#include "core/ProcFs.h"
 #include "scrcpy/ProcessRunner.h"
 
 #include <QElapsedTimer>
 #include <QFile>
 #include <QSignalSpy>
+#include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QtTest>
+#include <csignal>
 #include <memory>
+#include <signal.h>
 
 using namespace scrism;
 
@@ -15,6 +19,7 @@ class TestProcessRunner : public QObject {
 private:
     std::unique_ptr<QTemporaryDir> m_tmp;
     QString m_log;
+    QString m_helperFile;
 
     ProcessRunner::Config config(const QString& mode) const {
         ProcessRunner::Config c;
@@ -23,9 +28,24 @@ private:
         QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
         env.insert("FAKE_SCRCPY_MODE", mode);
         env.insert("FAKE_SCRCPY_LOG", m_log);
+        env.insert("FAKE_SCRCPY_HELPER_PID", m_helperFile);
         c.environment = env;
         c.readyMarkers = {"INFO: Texture:"};
         return c;
+    }
+
+    // The pid the fake program wrote for its helper, 0 as long as there is none.
+    qint64 helperPid() const {
+        QFile file(m_helperFile);
+        if (!file.open(QIODevice::ReadOnly)) {
+            return 0;
+        }
+        return file.readAll().trimmed().toLongLong();
+    }
+
+    static bool isRunning(qint64 pid) {
+        const ProcStat stat = readProcStat(pid);
+        return stat.ok && !stat.isZombie();
     }
 
     static ProcessRunner::Result resultOf(const QSignalSpy& spy) {
@@ -43,6 +63,7 @@ private slots:
         QVERIFY(m_tmp->isValid());
         QVERIFY(writeFakeScrcpy(m_tmp->path() + "/scrcpy"));
         m_log = m_tmp->path() + "/calls.log";
+        m_helperFile = m_tmp->path() + "/helper.pid";
     }
 
     void cleanup() { m_tmp.reset(); }
@@ -178,6 +199,102 @@ private slots:
         runner.stopAndWait(3000);
         QCOMPARE(finished.count(), 1);
         QCOMPARE(runner.state(), ProcessRunner::State::Idle);
+    }
+
+    void helpersLeftBehindAreEndedWhenTheProgramIsStopped() {
+        ProcessRunner runner;
+        QSignalSpy finished(&runner, &ProcessRunner::finished);
+        QVERIFY(runner.start(config("helper")));
+        QTRY_COMPARE_WITH_TIMEOUT(runner.state(), ProcessRunner::State::Running, 5000);
+        QTRY_VERIFY_WITH_TIMEOUT(helperPid() > 0, 3000);
+        const qint64 helper = helperPid();
+        QVERIFY(isRunning(helper));
+
+        // The program ends on SIGTERM and does not wait for its helper.
+        runner.stop();
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 1, 5000);
+        QCOMPARE(resultOf(finished).outcome, ProcessRunner::Outcome::StoppedByUser);
+        QVERIFY2(!isRunning(helper), "the helper outlived the program");
+        QCOMPARE(runner.state(), ProcessRunner::State::Idle);
+    }
+
+    void aHelperThatIgnoresTheStopRequestIsKilled() {
+        ProcessRunner runner;
+        QSignalSpy finished(&runner, &ProcessRunner::finished);
+        ProcessRunner::Config c = config("stubbornhelper");
+        c.helperStopTimeoutMs = 300;
+        QVERIFY(runner.start(c));
+        QTRY_COMPARE_WITH_TIMEOUT(runner.state(), ProcessRunner::State::Running, 5000);
+        QTRY_VERIFY_WITH_TIMEOUT(helperPid() > 0, 3000);
+        const qint64 helper = helperPid();
+        QTRY_VERIFY_WITH_TIMEOUT(isRunning(helper), 3000);
+
+        QElapsedTimer clock;
+        clock.start();
+        runner.stop();
+        // The program is gone quickly, but finished() waits for the helper.
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 1, 5000);
+        QVERIFY2(!isRunning(helper), "the helper outlived the program");
+        QVERIFY(clock.elapsed() >= 250); // it did get the chance to end by itself first
+    }
+
+    void helpersAreEndedWhenTheProgramEndsOnItsOwn() {
+        ProcessRunner runner;
+        QSignalSpy finished(&runner, &ProcessRunner::finished);
+        QVERIFY(runner.start(config("helperquit")));
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 1, 5000);
+        const ProcessRunner::Result r = resultOf(finished);
+        QCOMPARE(r.outcome, ProcessRunner::Outcome::ExitedNormally);
+        const qint64 helper = helperPid();
+        QVERIFY(helper > 0);
+        QVERIFY2(!isRunning(helper), "the helper outlived the program");
+    }
+
+    void aHelperThatLeftTheSessionIsLeftAlone() {
+        // Like the adb server: it starts a session of its own on purpose and is shared with
+        // other programs, so ending Scrism's scrcpy must not end it.
+        if (QStandardPaths::findExecutable("setsid").isEmpty()) {
+            QSKIP("setsid is not installed");
+        }
+        ProcessRunner runner;
+        QSignalSpy finished(&runner, &ProcessRunner::finished);
+        QVERIFY(runner.start(config("daemonhelper")));
+        QTRY_COMPARE_WITH_TIMEOUT(runner.state(), ProcessRunner::State::Running, 5000);
+        QTRY_VERIFY_WITH_TIMEOUT(helperPid() > 0, 3000);
+        const qint64 helper = helperPid();
+        QTRY_VERIFY_WITH_TIMEOUT(readProcStat(helper).sid == helper, 3000);
+
+        runner.stop();
+        QTRY_COMPARE_WITH_TIMEOUT(finished.count(), 1, 5000);
+        const bool survived = isRunning(helper);
+        ::kill(static_cast<pid_t>(helper), SIGKILL); // the test cleans up after itself
+        QVERIFY2(survived, "a helper with a session of its own was ended");
+    }
+
+    void destroyingTheRunnerEndsTheHelpersToo() {
+        qint64 helper = 0;
+        {
+            ProcessRunner runner;
+            QVERIFY(runner.start(config("helper")));
+            QTRY_COMPARE_WITH_TIMEOUT(runner.state(), ProcessRunner::State::Running, 5000);
+            QTRY_VERIFY_WITH_TIMEOUT(helperPid() > 0, 3000);
+            helper = helperPid();
+            QVERIFY(isRunning(helper));
+        }
+        QVERIFY2(!isRunning(helper), "the helper outlived the runner");
+    }
+
+    void stopAndWaitEndsTheHelpersToo() {
+        ProcessRunner runner;
+        QSignalSpy finished(&runner, &ProcessRunner::finished);
+        QVERIFY(runner.start(config("helper")));
+        QTRY_COMPARE_WITH_TIMEOUT(runner.state(), ProcessRunner::State::Running, 5000);
+        QTRY_VERIFY_WITH_TIMEOUT(helperPid() > 0, 3000);
+        const qint64 helper = helperPid();
+        runner.stopAndWait(3000);
+        QCOMPARE(finished.count(), 1);
+        QCOMPARE(runner.state(), ProcessRunner::State::Idle);
+        QVERIFY2(!isRunning(helper), "the helper outlived the program");
     }
 
     void destroyingTheRunnerEndsTheProgram() {

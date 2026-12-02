@@ -10,6 +10,11 @@
 //   crash          kills itself with SIGSEGV
 //   quit           exits with 0 on its own (the user closed the window)
 //   ignoreterm     ignores SIGTERM, only SIGKILL stops it (and its child)
+//   helper         starts a helper (sleep) in its own group, writes its pid to
+//                  $FAKE_SCRCPY_HELPER_PID, then runs like \"run\"; the helper outlives the program
+//   stubbornhelper like helper, but the helper ignores SIGTERM
+//   helperquit     starts a helper like helper, then exits with 0 at once
+//   daemonhelper   like helper, but the helper starts a session of its own (like the adb server)
 //   partial        prints lines with CRLF and without a final newline, then exits with 0
 //   camerabusy     prints a camera-in-use exception and exits with 1
 //   v4lbusy        prints that the v4l2 output device is busy and exits with 1
@@ -183,6 +188,19 @@ case "$FAKE_SCRCPY_MODE" in
     trap '' TERM
     sleep 30 &
     wait ;;
+  helper)
+    sleep 60 &
+    echo $! > "$FAKE_SCRCPY_HELPER_PID" ;;
+  stubbornhelper)
+    sh -c "trap '' TERM; sleep 60" &
+    echo $! > "$FAKE_SCRCPY_HELPER_PID" ;;
+  helperquit)
+    sleep 60 &
+    echo $! > "$FAKE_SCRCPY_HELPER_PID"
+    exit 0 ;;
+  daemonhelper)
+    setsid sleep 60 &
+    echo $! > "$FAKE_SCRCPY_HELPER_PID" ;;
 esac
 trap 'exit 0' TERM
 while :; do sleep 0.1; done

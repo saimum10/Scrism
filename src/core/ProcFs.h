@@ -11,6 +11,7 @@ struct ProcStat {
     bool ok = false;
     QChar state;           // R, S, D, Z, ...
     qint64 pgrp = 0;       // process group
+    qint64 sid = 0;        // session
     qint64 utimeTicks = 0; // user CPU time in clock ticks
     qint64 stimeTicks = 0; // system CPU time in clock ticks
     qint64 startTicks = 0; // start time in clock ticks since boot (identifies a process)

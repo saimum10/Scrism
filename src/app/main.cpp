@@ -161,7 +161,21 @@ int main(int argc, char* argv[]) {
     QApplication app(argc, argv);
     QApplication::setApplicationName(kAppName);
     QApplication::setApplicationVersion(QString::fromLatin1(kAppVersion));
-    QGuiApplication::setDesktopFileName(QStringLiteral("scrism"));
+    // Wayland shells (and KDE/GNOME on X11) find the taskbar icon through the name of the
+    // .desktop file. The portable launcher writes "scrism-portable.desktop", so it tells us
+    // that name; an installed package uses "scrism.desktop".
+    // The name is only announced when that .desktop file really exists. Announcing a name
+    // that nothing matches (a portable folder started by double click has no menu entry)
+    // makes some desktops look for it and show a generic icon instead of the window's own.
+    {
+        const QString desktopId =
+            qEnvironmentVariable("SCRISM_DESKTOP_ID", QStringLiteral("scrism"));
+        if (!QStandardPaths::locate(QStandardPaths::ApplicationsLocation,
+                                    desktopId + QStringLiteral(".desktop"))
+                 .isEmpty()) {
+            QGuiApplication::setDesktopFileName(desktopId);
+        }
+    }
     QGuiApplication::setWindowIcon(icons::appIcon());
     QApplication::setStyle(QStyleFactory::create(QStringLiteral("Fusion")));
 

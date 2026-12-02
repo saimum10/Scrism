@@ -2,6 +2,7 @@
 
 #include "Logger.h"
 #include "ProcFs.h"
+#include "ProcessGroup.h"
 
 #include <QDir>
 #include <QFile>
@@ -154,7 +155,9 @@ QList<ChildRegistry::Stale> ChildRegistry::cleanupStale(const QString& stateFile
 
     struct Candidate {
         qint64 pid;
+        qint64 startTicks;
         QString program;
+        int resultIndex;
     };
     QList<Candidate> toEnd;
     for (const QByteArray& raw : lines) {
@@ -174,10 +177,18 @@ QList<ChildRegistry::Stale> ChildRegistry::cleanupStale(const QString& stateFile
         entry.program = QString::fromUtf8(parts.mid(2).join('\t'));
 
         const ProcStat stat = readProcStat(pid);
-        const bool same = stat.ok && !stat.isZombie() && stat.startTicks == start &&
-                          stat.pgrp == pid; // Scrism starts every child as a group leader
-        if (same) {
-            toEnd.append({pid, entry.program});
+        // The program itself is still there and still the one we recorded.
+        const bool leaderStillThere = stat.ok && !stat.isZombie() && stat.startTicks == start &&
+                                      stat.pgrp == pid; // Scrism starts every child as a group leader
+        // The program is gone, but helpers it started may live on in its group. PDEATHSIG only
+        // ever reached the program itself, so this is the usual state after a killed Scrism. While
+        // such a helper exists the kernel does not give the number to another process, so a
+        // group that is found under this id is the one we started.
+        const bool leaderGone = !stat.ok || stat.isZombie();
+        const bool helpersLeft =
+            leaderGone && !ProcessGroup::members(pid, start).isEmpty();
+        if (leaderStillThere || helpersLeft) {
+            toEnd.append({pid, start, entry.program, static_cast<int>(result.size())});
             entry.ended = true; // set to false below if it survives
         }
         result.append(entry);
@@ -194,8 +205,7 @@ QList<ChildRegistry::Stale> ChildRegistry::cleanupStale(const QString& stateFile
     for (int waited = 0; waited < graceMs; waited += 50) {
         bool anyAlive = false;
         for (const Candidate& c : std::as_const(toEnd)) {
-            const ProcStat stat = readProcStat(c.pid);
-            anyAlive = anyAlive || (stat.ok && !stat.isZombie());
+            anyAlive = anyAlive || !ProcessGroup::members(c.pid, c.startTicks).isEmpty();
         }
         if (!anyAlive) {
             break;
@@ -203,18 +213,24 @@ QList<ChildRegistry::Stale> ChildRegistry::cleanupStale(const QString& stateFile
         QThread::msleep(50);
     }
     for (const Candidate& c : std::as_const(toEnd)) {
-        const ProcStat stat = readProcStat(c.pid);
-        if (stat.ok && !stat.isZombie()) {
-            signalGroup(c.pid, SIGKILL);
+        if (!ProcessGroup::members(c.pid, c.startTicks).isEmpty()) {
+            ProcessGroup::signalMembers(c.pid, SIGKILL, c.startTicks);
         }
     }
-    for (Stale& entry : result) {
-        if (!entry.ended) {
-            continue;
+    // SIGKILL needs a moment to take effect; zombies count as gone (the parent of an orphan is
+    // init, which collects them).
+    for (int waited = 0; waited < 500; waited += 20) {
+        bool anyAlive = false;
+        for (const Candidate& c : std::as_const(toEnd)) {
+            anyAlive = anyAlive || !ProcessGroup::members(c.pid, c.startTicks).isEmpty();
         }
-        // Zombies count as gone: the parent of an orphan is init, which collects them.
-        const ProcStat stat = readProcStat(entry.pid);
-        entry.ended = !stat.ok || stat.isZombie();
+        if (!anyAlive) {
+            break;
+        }
+        QThread::msleep(20);
+    }
+    for (const Candidate& c : std::as_const(toEnd)) {
+        result[c.resultIndex].ended = ProcessGroup::members(c.pid, c.startTicks).isEmpty();
     }
 
     QFile::remove(stateFile);

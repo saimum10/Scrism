@@ -27,6 +27,8 @@ add_library(scrism_core STATIC
     core/Diagnostics.h
     core/LogFileWriter.cpp
     core/LogFileWriter.h
+    core/ProcessGroup.cpp
+    core/ProcessGroup.h
     core/ProcFs.cpp
     core/ProcFs.h
     core/ResourceMeter.cpp

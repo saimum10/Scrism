@@ -44,9 +44,14 @@ QIcon load(const QString& name, const QColor& offColor, const QColor& onColor) {
 QIcon appIcon() {
     scrismInitResources();
     static const int kSizes[] = {16, 22, 24, 32, 48, 64, 96, 128, 192, 256, 512};
+    // Real pixmaps, not lazily loaded files: the window system gets the icon as raw pixels
+    // (_NET_WM_ICON on X11), so every size has to be loaded and known to the icon up front.
     QIcon icon;
     for (int size : kSizes) {
-        icon.addFile(QStringLiteral(":/icons/app/scrism-%1.png").arg(size), QSize(size, size));
+        const QPixmap pixmap(QStringLiteral(":/icons/app/scrism-%1.png").arg(size));
+        if (!pixmap.isNull()) {
+            icon.addPixmap(pixmap);
+        }
     }
     return icon;
 }

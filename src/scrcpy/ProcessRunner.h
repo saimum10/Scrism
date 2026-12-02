@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QByteArray>
+#include <QElapsedTimer>
 #include <QMetaType>
 #include <QObject>
 #include <QProcess>
@@ -19,8 +20,15 @@ namespace scrism {
 // helper processes (adb). stop() asks politely with SIGTERM and kills the whole
 // group after a timeout. Output is read line by line and written to the log.
 //
+// The helpers are ended even when the program ends first, for whatever reason: once it is
+// gone, helpers that are still in its group get SIGTERM, and SIGKILL after
+// helperStopTimeoutMs. The state stays Stopping until they are gone. Helpers that left the
+// session on purpose (the adb server) are not touched.
+//
 // A running program is also entered in ChildRegistry, and the kernel is asked to end it
-// when Scrism dies, so scrcpy never outlives Scrism, whatever happens to Scrism.
+// when Scrism dies. That signal reaches the program only, not its helpers, so ChildRegistry
+// ends them at the next start of Scrism (cleanupStale), and the crash and termination
+// handlers end whole groups.
 // Nothing here blocks the UI thread, except stopAndWait(), which is meant for
 // shutdown.
 class ProcessRunner : public QObject {
@@ -46,6 +54,8 @@ public:
         int readyFallbackMs = 10000;
         // stop(): SIGTERM first, SIGKILL for the whole process group after this long.
         int stopTimeoutMs = 3000;
+        // After the program is gone: SIGKILL for helpers that did not follow SIGTERM after this long.
+        int helperStopTimeoutMs = 1500;
     };
 
     struct Result {
@@ -89,17 +99,29 @@ private:
     void complete(Result result);
     void forceKill();
     void killGroup();
+    void beginSweep(Result result);
+    void sweepTick();
+    void endSweepBlocking();
+    void finishSweep();
 
     Config m_config;
     State m_state = State::Idle;
     QProcess* m_process = nullptr;
     QTimer m_readyTimer;
     QTimer m_killTimer;
+    QTimer m_sweepTimer;
     QByteArray m_outBuf;
     QByteArray m_errBuf;
     QStringList m_lines;
     bool m_userStop = false;
     qint64 m_registeredPid = 0; // entered in ChildRegistry while the program runs
+    qint64 m_groupId = 0;       // process group of the program: its pid
+    qint64 m_groupStartTicks = 0; // start time of the program; helpers are never older
+    // The program is gone, its helpers are being ended; finished() waits for that.
+    bool m_sweeping = false;
+    bool m_sweepKillSent = false;
+    QElapsedTimer m_sweepClock;
+    Result m_pendingResult;
 };
 
 } // namespace scrism

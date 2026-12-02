@@ -19,6 +19,7 @@ ProcStat parseProcStat(const QByteArray& text) {
     const QList<QByteArray> fields = text.mid(close + 1).trimmed().split(' ');
     constexpr int kState = 0;       // field 3
     constexpr int kPgrp = 2;        // field 5
+    constexpr int kSession = 3;     // field 6
     constexpr int kUtime = 11;      // field 14
     constexpr int kStime = 12;      // field 15
     constexpr int kStartTime = 19;  // field 22
@@ -26,15 +27,17 @@ ProcStat parseProcStat(const QByteArray& text) {
         return stat;
     }
     bool okPgrp = false;
+    bool okSession = false;
     bool okUtime = false;
     bool okStime = false;
     bool okStart = false;
     stat.pgrp = fields[kPgrp].toLongLong(&okPgrp);
+    stat.sid = fields[kSession].toLongLong(&okSession);
     stat.utimeTicks = fields[kUtime].toLongLong(&okUtime);
     stat.stimeTicks = fields[kStime].toLongLong(&okStime);
     stat.startTicks = fields[kStartTime].toLongLong(&okStart);
     stat.state = QChar::fromLatin1(fields[kState].at(0));
-    stat.ok = okPgrp && okUtime && okStime && okStart;
+    stat.ok = okPgrp && okSession && okUtime && okStime && okStart;
     return stat;
 }
 

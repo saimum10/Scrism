@@ -1,5 +1,6 @@
 #include "core/ChildRegistry.h"
 #include "core/ProcFs.h"
+#include "core/ProcessGroup.h"
 
 #include <QFile>
 #include <QProcess>
@@ -140,6 +141,75 @@ private slots:
         QCOMPARE(result.size(), 1);
         QVERIFY(!result[0].ended);
         QCOMPARE(p.state(), QProcess::Running);
+        p.kill();
+        p.waitForFinished(3000);
+    }
+
+    void cleanupStaleEndsHelpersWhenTheLeaderIsGone() {
+        // What PDEATHSIG leaves after a killed Scrism: the program got its signal and is gone,
+        // but a helper of its process group is still running.
+        QTemporaryDir tmp;
+        const QString file = tmp.path() + "/children.txt";
+        QProcess leader;
+        leader.setChildProcessModifier([] { ::setsid(); });
+        leader.start(QStringLiteral("sh"), {QStringLiteral("-c"), QStringLiteral("sleep 30 & wait")});
+        QVERIFY(leader.waitForStarted(3000));
+        const qint64 pgid = leader.processId();
+        QTRY_VERIFY_WITH_TIMEOUT(ProcessGroup::members(pgid).size() >= 2, 3000); // sh and sleep
+        ChildRegistry::setStateFile(file);
+        QVERIFY(ChildRegistry::add(pgid, "scrcpy"));
+        ChildRegistry::setStateFile(QString()); // "Scrism died": the file stays behind
+
+        ::kill(static_cast<pid_t>(pgid), SIGKILL); // only the program itself, as PDEATHSIG does
+        QVERIFY(leader.waitForFinished(3000));
+        QVERIFY(!ProcessGroup::members(pgid).isEmpty()); // its helper lives on
+
+        const auto result = ChildRegistry::cleanupStale(file, 2000);
+        QCOMPARE(result.size(), 1);
+        QCOMPARE(result[0].pid, pgid);
+        QVERIFY(result[0].ended);
+        QVERIFY(ProcessGroup::members(pgid).isEmpty());
+        QVERIFY(!QFile::exists(file));
+    }
+
+    void cleanupStaleDoesNothingWhenTheWholeGroupIsGone() {
+        QTemporaryDir tmp;
+        const QString file = tmp.path() + "/children.txt";
+        QProcess p;
+        startGroupLeader(p, QStringLiteral("30"));
+        QVERIFY(p.waitForStarted(3000));
+        const qint64 pid = p.processId();
+        ChildRegistry::setStateFile(file);
+        QVERIFY(ChildRegistry::add(pid, "sleep"));
+        ChildRegistry::setStateFile(QString());
+        p.kill();
+        QVERIFY(p.waitForFinished(3000));
+        QVERIFY(ProcessGroup::members(pid).isEmpty());
+
+        const auto result = ChildRegistry::cleanupStale(file, 200);
+        QCOMPARE(result.size(), 1);
+        QVERIFY(!result[0].ended); // nothing was left to end
+    }
+
+    void processGroupNeverSignalsScrismItself() {
+        // SIGCONT is harmless; if the guard failed, the count would not be 0.
+        QCOMPARE(ProcessGroup::signalMembers(::getpgrp(), SIGCONT), 0);
+        QCOMPARE(ProcessGroup::signalMembers(::getsid(0), SIGCONT), 0);
+        QCOMPARE(ProcessGroup::signalMembers(::getpid(), SIGCONT), 0);
+        QCOMPARE(ProcessGroup::signalMembers(1, SIGCONT), 0);
+        QCOMPARE(ProcessGroup::signalMembers(0, SIGCONT), 0);
+        QCOMPARE(ProcessGroup::signalMembers(-5, SIGCONT), 0);
+    }
+
+    void processGroupIgnoresProcessesThatStartedBeforeTheProgram() {
+        QProcess p;
+        startGroupLeader(p);
+        QVERIFY(p.waitForStarted(3000));
+        const ProcStat stat = readProcStat(p.processId());
+        QVERIFY(stat.ok);
+        QCOMPARE(ProcessGroup::members(p.processId(), stat.startTicks), QList<qint64>{p.processId()});
+        // A group number that a later program could have got is not ours.
+        QVERIFY(ProcessGroup::members(p.processId(), stat.startTicks + 100000).isEmpty());
         p.kill();
         p.waitForFinished(3000);
     }

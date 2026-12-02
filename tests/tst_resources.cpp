@@ -15,12 +15,13 @@ private slots:
     void parsesAProcStatLine() {
         // Field 2 (the name) holds spaces and brackets; the numbers after it must still line up.
         const QByteArray line =
-            "4242 (my (odd) prog) S 1 4242 4242 0 -1 4194560 100 0 0 0 150 25 0 0 20 0 3 0 "
+            "4242 (my (odd) prog) S 1 4242 4100 0 -1 4194560 100 0 0 0 150 25 0 0 20 0 3 0 "
             "987654 1000 200 18446744073709551615";
         const ProcStat s = parseProcStat(line);
         QVERIFY(s.ok);
         QCOMPARE(s.state, QChar('S'));
         QCOMPARE(s.pgrp, qint64(4242));
+        QCOMPARE(s.sid, qint64(4100));
         QCOMPARE(s.utimeTicks, qint64(150));
         QCOMPARE(s.stimeTicks, qint64(25));
         QCOMPARE(s.cpuTicks(), qint64(175));
