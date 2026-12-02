@@ -1,0 +1,319 @@
+/* Tokens such as @accent are replaced by Theme::styleSheet(). */
+
+QLabel#PageTitle {
+    font-size: 17pt;
+    font-weight: 600;
+}
+
+QLabel#CardTitle {
+    font-weight: 600;
+}
+
+QLabel#Muted {
+    color: @muted;
+}
+
+/* ---- Sidebar ------------------------------------------------------------------------ */
+
+QWidget#Sidebar {
+    background: @sidebar;
+    border-right: 1px solid @border;
+}
+
+QLabel#AppName {
+    font-size: 14pt;
+    font-weight: 600;
+}
+
+/* Slightly larger than the version text below it. */
+QLabel#SidebarAuthor {
+    font-size: 11pt;
+    font-weight: 300;
+    color: @sidebarText;
+}
+
+QPushButton#NavButton {
+    text-align: left;
+    padding: 8px 12px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: @sidebarText;
+}
+
+QPushButton#NavButton[compact="true"] {
+    text-align: center;
+    padding: 10px 0;
+}
+
+QPushButton#NavButton:hover {
+    background: @hover;
+}
+
+QPushButton#NavButton:checked {
+    background: @selected;
+    color: @accent;
+    font-weight: 600;
+}
+
+QPushButton#NavButton:focus {
+    outline: none;
+}
+
+/* Arrow keys move the selection and the focus together, so the ring is for the current item. */
+QPushButton#NavButton:checked:focus {
+    border: 1px solid @accent;
+}
+
+/* ---- Cards and notices -------------------------------------------------------------- */
+
+QFrame#Card {
+    background: @card;
+    border: 1px solid @border;
+    border-radius: 6px;
+}
+
+QFrame#Notice, QFrame#Problem {
+    border: 1px solid @border;
+    border-radius: 6px;
+    background: @noticeInfo;
+}
+
+QFrame#Notice[kind="ok"] {
+    background: @badgeOk;
+    border-color: @ok;
+}
+
+QFrame#Notice[kind="warning"], QFrame#Problem[kind="warning"] {
+    background: @noticeWarning;
+    border-color: @warning;
+}
+
+QFrame#Notice[kind="error"], QFrame#Problem[kind="error"] {
+    background: @noticeError;
+    border-color: @error;
+}
+
+QLabel#ProblemTitle {
+    font-weight: 600;
+}
+
+/* ---- Badges and indicators ---------------------------------------------------------- */
+
+QLabel#Badge {
+    border-radius: 4px;
+    padding: 2px 8px;
+    color: @muted;
+    background: @badgeNeutral;
+}
+
+QLabel#Badge[kind="ok"] {
+    color: @ok;
+    background: @badgeOk;
+}
+
+QLabel#Badge[kind="warning"] {
+    color: @warning;
+    background: @badgeWarning;
+}
+
+QLabel#Badge[kind="error"] {
+    color: @error;
+    background: @badgeError;
+}
+
+StatusDot {
+    qproperty-idleColor: @muted;
+    qproperty-okColor: @ok;
+    qproperty-busyColor: @warning;
+    qproperty-errorColor: @error;
+}
+
+/* ---- Lists and text views ----------------------------------------------------------- */
+
+QListWidget#DeviceList {
+    border: 1px solid @border;
+    border-radius: 6px;
+    background: @card;
+    outline: none;
+}
+
+QListWidget#DeviceList::item {
+    padding: 6px 8px;
+    border-radius: 4px;
+}
+
+QListWidget#DeviceList::item:hover:!selected {
+    background: @hover;
+}
+
+QListWidget#DeviceList::item:selected {
+    background: @selected;
+    color: @accent;
+}
+
+QScrollArea {
+    background: transparent;
+}
+
+QPlainTextEdit#LogView {
+    font-family: monospace;
+    border: 1px solid @border;
+    border-radius: 6px;
+    background: @card;
+}
+
+/* ---- Buttons ------------------------------------------------------------------------ */
+
+QPushButton {
+    padding: 5px 14px;
+    border: 1px solid @border;
+    border-radius: 6px;
+    background: @card;
+    color: @text;
+}
+
+QPushButton:hover {
+    background: @hover;
+}
+
+QPushButton:pressed {
+    background: @selected;
+}
+
+QPushButton:focus {
+    border-color: @accent;
+}
+
+QPushButton:disabled {
+    color: @muted;
+    background: transparent;
+}
+
+QPushButton#QrPairButton {
+    padding: 4px 8px;
+}
+
+QPushButton[primary="true"] {
+    background: @accent;
+    border-color: @accent;
+    color: @onAccent;
+    font-weight: 600;
+}
+
+QPushButton[primary="true"]:hover {
+    background: @accentHover;
+}
+
+QPushButton[primary="true"]:disabled {
+    background: @badgeNeutral;
+    border-color: transparent;
+    color: @muted;
+}
+
+QPushButton#ProblemClose {
+    border: none;
+    background: transparent;
+    padding: 4px 0;
+}
+
+QPushButton#ProblemClose:hover {
+    background: @hover;
+}
+
+/* ---- Inputs ------------------------------------------------------------------------- */
+
+/* Combo boxes and spin boxes keep the native Fusion drawing (their arrows and buttons). */
+QLineEdit {
+    padding: 4px 8px;
+    border: 1px solid @border;
+    border-radius: 6px;
+    background: @card;
+    selection-background-color: @accent;
+}
+
+QLineEdit:focus {
+    border-color: @accent;
+}
+
+QLineEdit:disabled {
+    color: @muted;
+    background: transparent;
+}
+
+/* ---- Tabs --------------------------------------------------------------------------- */
+
+QTabWidget::pane {
+    border: none;
+    border-top: 1px solid @border;
+}
+
+QTabBar::tab {
+    padding: 7px 16px;
+    border: none;
+    border-bottom: 2px solid transparent;
+    color: @muted;
+}
+
+QTabBar::tab:hover {
+    color: @text;
+}
+
+QTabBar::tab:selected {
+    color: @accent;
+    border-bottom-color: @accent;
+    font-weight: 600;
+}
+
+/* ---- Scroll bars -------------------------------------------------------------------- */
+
+QScrollBar:vertical {
+    width: 10px;
+    margin: 0;
+    background: transparent;
+}
+
+QScrollBar:horizontal {
+    height: 10px;
+    margin: 0;
+    background: transparent;
+}
+
+QScrollBar::handle:vertical {
+    min-height: 28px;
+    border-radius: 5px;
+    background: @border;
+}
+
+QScrollBar::handle:horizontal {
+    min-width: 28px;
+    border-radius: 5px;
+    background: @border;
+}
+
+QScrollBar::handle:hover {
+    background: @muted;
+}
+
+QScrollBar::add-line, QScrollBar::sub-line {
+    width: 0;
+    height: 0;
+}
+
+QScrollBar::add-page, QScrollBar::sub-page {
+    background: transparent;
+}
+
+/* ---- Status bar and tooltips -------------------------------------------------------- */
+
+QStatusBar {
+    border-top: 1px solid @border;
+}
+
+QStatusBar::item {
+    border: none;
+}
+
+QToolTip {
+    padding: 4px;
+}

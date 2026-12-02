@@ -1,0 +1,24 @@
+<RCC>
+    <qresource prefix="/">
+        <file>icons/dashboard.svg</file>
+        <file>icons/screen.svg</file>
+        <file>icons/camera.svg</file>
+        <file>icons/connection.svg</file>
+        <file>icons/settings.svg</file>
+        <file>icons/logs.svg</file>
+        <file>icons/refresh.svg</file>
+        <file>icons/qr.svg</file>
+        <file alias="icons/app/scrism-16.png">desktop/icons/hicolor/16x16/apps/scrism.png</file>
+        <file alias="icons/app/scrism-22.png">desktop/icons/hicolor/22x22/apps/scrism.png</file>
+        <file alias="icons/app/scrism-24.png">desktop/icons/hicolor/24x24/apps/scrism.png</file>
+        <file alias="icons/app/scrism-32.png">desktop/icons/hicolor/32x32/apps/scrism.png</file>
+        <file alias="icons/app/scrism-48.png">desktop/icons/hicolor/48x48/apps/scrism.png</file>
+        <file alias="icons/app/scrism-64.png">desktop/icons/hicolor/64x64/apps/scrism.png</file>
+        <file alias="icons/app/scrism-96.png">desktop/icons/hicolor/96x96/apps/scrism.png</file>
+        <file alias="icons/app/scrism-128.png">desktop/icons/hicolor/128x128/apps/scrism.png</file>
+        <file alias="icons/app/scrism-192.png">desktop/icons/hicolor/192x192/apps/scrism.png</file>
+        <file alias="icons/app/scrism-256.png">desktop/icons/hicolor/256x256/apps/scrism.png</file>
+        <file alias="icons/app/scrism-512.png">desktop/icons/hicolor/512x512/apps/scrism.png</file>
+        <file>theme/theme.qss</file>
+    </qresource>
+</RCC>
