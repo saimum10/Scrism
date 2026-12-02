@@ -117,12 +117,18 @@ add_library(scrism_ui STATIC
     ui/widgets/NoticeBox.h
     ui/widgets/ProblemBanner.cpp
     ui/widgets/ProblemBanner.h
+    ui/widgets/QrCodeView.cpp
+    ui/widgets/QrCodeView.h
+    ui/widgets/QrPairDialog.cpp
+    ui/widgets/QrPairDialog.h
     ui/widgets/SessionStrip.cpp
     ui/widgets/SessionStrip.h
     ui/widgets/StatusBadge.cpp
     ui/widgets/StatusBadge.h
     ui/widgets/StatusDot.cpp
     ui/widgets/StatusDot.h
+    third_party/qrcodegen/qrcodegen.cpp
+    third_party/qrcodegen/qrcodegen.hpp
 )
 target_include_directories(scrism_ui PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(scrism_ui PUBLIC scrism_core Qt6::Widgets Qt6::Svg PRIVATE scrism_options)

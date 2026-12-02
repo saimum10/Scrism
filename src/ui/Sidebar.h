@@ -58,6 +58,7 @@ private:
     QButtonGroup* m_group;
     const Theme& m_theme;
     QLabel* m_name = nullptr;
+    QLabel* m_author = nullptr;
     QLabel* m_version = nullptr;
     QWidget* m_header = nullptr;
     bool m_compact = false;

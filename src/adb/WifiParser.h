@@ -56,6 +56,8 @@ enum class Failure {
     // Discovery
     MdnsUnavailable,
     NothingFound,
+    // Pairing with a QR code
+    QrTimeout,
     // TCP/IP workflow
     NoPhoneAddress,
     TcpipFailed,
@@ -67,6 +69,13 @@ struct Problem {
     Failure kind = Failure::Generic;
     Guidance guidance;
 };
+
+// The text of the QR code that the phone scans under "Pair device with QR code":
+// WIFI:T:ADB;S:<service name>;P:<password>;;  The phone then announces a pairing service
+// with that name on the network, and the password is the pairing code for "adb pair".
+// name and password must not contain a backslash, ; , : or quotes (the generator uses letters and
+// digits only).
+QString qrPairingPayload(const QString& name, const QString& password);
 
 // Result of "adb pair": adb prints "Successfully paired to <host:port> [guid=...]"
 // and exits with 0 even when pairing failed, so only the text counts.

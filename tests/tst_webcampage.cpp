@@ -207,7 +207,7 @@ private slots:
         QVERIFY(!child<QPushButton>("WebcamLoad")->isHidden());
         QVERIFY(child<QPushButton>("WebcamLoad")->isEnabled() == m_loader->available());
         QVERIFY(!child<QLineEdit>("WebcamCommand")->isHidden());
-        QVERIFY(child<QLineEdit>("WebcamCommand")->text().startsWith("pkexec modprobe v4l2loopback"));
+        QVERIFY(child<QLineEdit>("WebcamCommand")->text().startsWith("sudo modprobe v4l2loopback"));
         QVERIFY(child<QLineEdit>("WebcamCommand")->text().contains("video_nr=10"));
     }
 

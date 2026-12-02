@@ -101,17 +101,18 @@ private slots:
         auto combos = page->findChildren<QComboBox*>();
         QVERIFY(!combos.isEmpty());
         QComboBox* themeBox = combos.first();
-        themeBox->setCurrentIndex(themeBox->findText("Dark"));
+        QCOMPARE(themeBox->currentText(), QStringLiteral("Dark")); // dark is the default
+        themeBox->setCurrentIndex(themeBox->findText("Light"));
         QVERIFY(save->isEnabled());
 
         QTest::mouseClick(save, Qt::LeftButton);
         QVERIFY(!save->isEnabled());
-        QCOMPARE(store.settings().theme, ThemeMode::Dark);
-        QVERIFY(theme.isDark());
+        QCOMPARE(store.settings().theme, ThemeMode::Light);
+        QVERIFY(!theme.isDark());
 
         QFile f(paths.configFile);
         QVERIFY(f.open(QIODevice::ReadOnly));
-        QVERIFY(f.readAll().contains("theme=dark"));
+        QVERIFY(f.readAll().contains("theme=light"));
     }
 
 

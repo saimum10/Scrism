@@ -1,90 +1,87 @@
-# Scrism
+<p align="center">
+  <img src="resources/desktop/icons/hicolor/512x512/apps/scrism.png" alt="Scrism logo" width="128" height="128">
+</p>
 
-Portable Android screen and camera mirroring for Linux. Scrism is a Qt 6 desktop
-interface that drives the official [scrcpy](https://github.com/Genymobile/scrcpy)
-engine; it does not reimplement or modify scrcpy.
+<h1 align="center">Scrism</h1>
 
-**Status: Phase 10 of 10 (GitHub Actions and release).** The application window,
-navigation, theme, logging and configuration work, Scrism finds Android devices
-over USB and over Wi-Fi, and it can mirror and control the phone screen, mirror
-the phone camera and use the phone camera as a webcam. On the Connection page pair a
-phone with Wireless debugging (Android 11 or newer), connect by address, scan the
-network for phones, or switch a USB phone to TCP/IP mode; see
-[docs/WIFI.md](docs/WIFI.md). On the Screen page choose resolution, frame rate and
-bitrate and press Start; on the Camera page choose the front or back camera (Android
-12 or newer) and press Start camera. scrcpy opens the live picture in its own window.
-On the Virtual Webcam page the phone camera is sent into a v4l2loopback device, so
-video calls, OBS and browsers see it as a webcam; the page checks the v4l2loopback
-module, shows the install command or loads the module for you, and lists only virtual
-cameras as targets. See [docs/WEBCAM.md](docs/WEBCAM.md). Screen mirroring, camera
-mirroring and the virtual webcam are separate sessions; without v4l2loopback the
-first two work as before.
+Portable Android screen and camera mirroring for Linux.
 
-Phase 8 polished the interface and made Scrism cheaper and safer to run: a compact sidebar
-and a one-column Dashboard in narrow windows, status dots for the phone and the three
-sessions, a problem bar that stays until dismissed, a copyable diagnostic report, no redraw
-work for pages that are not shown, and scrcpy that never outlives Scrism (even after a
-crash or `kill`). See [docs/OPTIMIZATION.md](docs/OPTIMIZATION.md).
+Scrism is a desktop app (Qt 6) with a simple interface on top of the official
+[scrcpy](https://github.com/Genymobile/scrcpy). You can see and control your phone screen on the
+computer, show the phone camera, or use the phone camera as a webcam in video calls, OBS and the
+browser. Nothing has to be installed on the phone.
 
-Phase 9 added the scripts that turn a build into the extract-and-run package: `packaging/bundle.sh`
-(programs, libraries, Qt plugins, licenses, `tar.gz`), the `Scrism` launcher, `verify-bundle.sh` and
-`scrism --check`. Phase 10 added the GitHub Actions workflows: CI on every push, and a release
-workflow that builds scrcpy and adb from the pinned source, packages Scrism, checks the package in a
-clean Debian 13 container and publishes it as a GitHub Release when a `vX.Y.Z` tag is pushed. The
-workflows have not been run on GitHub yet. See [docs/PACKAGING.md](docs/PACKAGING.md) and
-[docs/RELEASE.md](docs/RELEASE.md).
+## What is inside
 
-See [docs/ARCHITECTURE-phase1.txt](docs/ARCHITECTURE-phase1.txt) for the design
-and the phase plan.
+| Page | What it does |
+| --- | --- |
+| Dashboard | Connected phones, the state of screen, camera and webcam sessions, and system checks (adb, scrcpy, v4l2loopback, memory use). |
+| Screen | Mirror and control the phone screen. Choose resolution, frame rate and bitrate; take a screenshot. See [docs/SCREEN.md](docs/SCREEN.md). |
+| Camera | Show the front or back camera of the phone in a window (Android 12 or newer). See [docs/CAMERA.md](docs/CAMERA.md). |
+| Virtual Webcam | Send the phone camera into a virtual camera that other programs can use. See [docs/WEBCAM.md](docs/WEBCAM.md). |
+| Connection | Connect the phone by USB cable, Wireless debugging (with pairing code or QR code) or TCP/IP. See [docs/WIFI.md](docs/WIFI.md). |
+| Settings | Theme, default video values, adb and scrcpy paths, preview window options, logging. See [docs/ADB.md](docs/ADB.md). |
+| Logs | Everything Scrism did, with filters, a copyable bug report and a button to open the log folder. |
 
-## Build
+## How to use
 
-```sh
-cmake --preset release
-cmake --build --preset release
-ctest --preset release
-./build/release/portable/bin/scrism
-```
+1. Extract the package and start `Scrism` (or `bin/scrism`). `./Scrism --check` prints what is
+   present and what is missing without opening a window.
+2. Turn on Developer options and USB debugging on the phone and plug it in. The phone appears on
+   the Dashboard. When the phone asks to allow this computer, tap Allow.
+   Without a cable: Connection > Wireless debugging (see below).
+3. Pick a page and press Start:
+   * **Screen**: set resolution, frame rate and bitrate, then Start mirroring. scrcpy opens the live
+     picture in its own window; mouse and keyboard work in it.
+   * **Camera**: choose front or back camera, then Start camera.
+   * **Virtual Webcam**: the page checks the v4l2loopback module, shows the install command or loads
+     the module for you, then Start virtual webcam. Choose "Scrism Camera" in the other program.
+4. Stop ends a session. Closing Scrism ends all of them.
 
-Details and dependencies: [docs/BUILDING.md](docs/BUILDING.md).
+### Connect over Wi-Fi
 
-## ADB
+On the phone: Settings > Developer options > Wireless debugging. In Scrism open Connection >
+Wireless debugging.
 
-Scrism needs the `adb` program. It looks for it in this order: the path set under
-Settings > ADB, `bin/adb`, `tools/adb` next to `bin/`, then `PATH`. By default it
-runs its own adb server on port 5038 so it never fights with another adb on the
-system; see [docs/ADB.md](docs/ADB.md).
+* **QR code (easiest)**: press the QR icon next to "1. Pair", then on the phone choose
+  "Pair device with QR code" and scan the code. Scrism pairs by itself.
+* **Pairing code**: on the phone choose "Pair device with pairing code", type the IP address, pairing
+  port and six-digit code into Scrism and press Pair.
+* Then press Connect with the IP address and connection port from the main Wireless debugging screen.
+  "Scan network" finds phones and fills the fields for you.
+* Pairing is needed once per computer. Android 10 or older: use the TCP/IP tab (needs a USB cable once).
 
-## scrcpy
+## Requirements
 
-Scrism needs the `scrcpy` program. It looks for it in this order: the path set
-under Settings > scrcpy, `bin/scrcpy`, `tools/scrcpy` next to `bin/`, then `PATH`
-(Debian: `sudo apt install scrcpy`). The package puts its own scrcpy in `bin/`
-(the release workflow builds it). Scrism asks scrcpy what it supports and only sends options it lists. See
-[docs/SCREEN.md](docs/SCREEN.md), [docs/CAMERA.md](docs/CAMERA.md) and
-[docs/WEBCAM.md](docs/WEBCAM.md).
+* Linux (64-bit), a desktop session.
+* An Android phone with USB debugging on. Screen mirroring: Android 5 or newer. Camera and virtual
+  webcam: Android 12 or newer. Wireless debugging: Android 11 or newer.
+* Virtual webcam only: the `v4l2loopback` kernel module (Scrism shows how to install it).
 
-## Portable package
+The package contains its own scrcpy and adb. If you use your own, set them under Settings, or put
+`adb` and `scrcpy` in `PATH`.
 
-```sh
-packaging/bundle.sh --build-dir build/release --scrcpy-prefix <dir> --platform-tools <dir> \
-    --scrcpy-src <dir> --strict-licenses
-packaging/verify-bundle.sh dist/Scrism-<version>-linux-x86_64.tar.gz
-tar -xzf Scrism-<version>-linux-x86_64.tar.gz && ./Scrism-<version>-linux-x86_64/Scrism
-```
+## Your data
 
-`./Scrism --check` prints what is present and what is missing without opening a window.
-Releases are made by pushing a tag; see [docs/RELEASE.md](docs/RELEASE.md).
+Scrism keeps its settings, logs, crash reports and screenshots in a `data/` folder next to the `bin/`
+folder, so the whole app can be moved or deleted as one folder. If that folder is read-only it uses
+`~/.local/share/scrism` instead. `--data-dir <folder>` or the `SCRISM_DATA_DIR` environment variable
+choose another place.
 
-## Portable data
+Scrism runs its own adb server (port 5038 by default), so it does not disturb another adb on the
+system. scrcpy never keeps running after Scrism closes, even after a crash.
 
-Scrism keeps its configuration, logs, crash reports and screenshots in a `data/` folder next to
-the `bin/` folder, so the application can be moved or deleted as one folder.
-If that folder is read-only it falls back to `~/.local/share/scrism` and says so
-on the dashboard. `--data-dir <folder>` or the `SCRISM_DATA_DIR` environment
-variable choose another location.
+## Author
+
+Saimum
 
 ## License
 
-The license of Scrism itself has not been chosen yet. Third-party components
-(scrcpy: Apache-2.0, Qt 6: LGPLv3, and others) keep their own licenses.
+Scrism is free software, released under the **GNU General Public License v3.0** (GPL-3.0). You may
+use, study, change and share it; if you share a changed version, it must stay under the same
+license and its source must be available. The full text is in [LICENSE](LICENSE).
+
+Copyright (C) 2026 Saimum
+
+Third-party programs keep their own licenses: scrcpy (Apache-2.0), Qt 6 (LGPLv3), qrcodegen by
+Project Nayuki (MIT) and the others listed in the `licenses/` folder of the package.

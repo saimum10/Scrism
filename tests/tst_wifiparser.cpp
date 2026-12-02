@@ -28,6 +28,11 @@ private slots:
         QCOMPARE(isValidIpv4(text), valid);
     }
 
+    void qrPayloadHasTheFormatOfTheAndroidScanner() {
+        QCOMPARE(qrPairingPayload("scrism-AbCd234567", "xY7mK2pQ9nRt"),
+                 QString("WIFI:T:ADB;S:scrism-AbCd234567;P:xY7mK2pQ9nRt;;"));
+    }
+
     void portsAndCodes() {
         QVERIFY(isValidPort(1));
         QVERIFY(isValidPort(65535));

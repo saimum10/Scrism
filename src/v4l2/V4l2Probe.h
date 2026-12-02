@@ -104,7 +104,9 @@ InstallAdvice systemInstallAdvice();
 // Arguments for pkexec: modprobe v4l2loopback with one device that other programs
 // accept as a webcam (exclusive_caps=1).
 QStringList loadModuleArguments(int videoNumber);
-// The same as one line the user can read and copy.
+// The same as one line the user can read and copy into a terminal ("sudo modprobe ...").
+// The Load module button runs the arguments above through pkexec instead, because sudo can
+// only ask for a password in a terminal.
 QString loadModuleCommandText(int videoNumber);
 
 // Explains a failed "pkexec modprobe". exitCode and the text modprobe printed are

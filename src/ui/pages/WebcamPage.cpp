@@ -83,8 +83,9 @@ WebcamPage::WebcamPage(WebcamSession& session, CameraSession& camera, CameraList
     m_confirm = [this](const QString& command) {
         const QMessageBox::StandardButton answer = QMessageBox::question(
             this, tr("Load the virtual webcam module"),
-            tr("Scrism will ask the system to run this command:\n\n%1\n\nThe system asks for "
-               "your password in its own dialog; Scrism never sees it. Continue?")
+            tr("Scrism will ask the system to run this command as administrator:\n\n%1\n\nThe "
+               "system asks for your password in its own dialog; Scrism never sees it. "
+               "Continue?")
                 .arg(command),
             QMessageBox::Yes | QMessageBox::Cancel, QMessageBox::Cancel);
         return answer == QMessageBox::Yes;

@@ -40,7 +40,7 @@ private slots:
         const QString path = tmp.path() + "/config.ini";
 
         AppSettings s;
-        s.theme = ThemeMode::Dark;
+        s.theme = ThemeMode::Light; // non-default value
         s.maxSize = 1280;
         s.fps = 30;
         s.bitrateMbps = 16;
@@ -80,7 +80,7 @@ private slots:
         SettingsStore store(path);
         QVERIFY(store.load());
         const AppSettings& s = store.settings();
-        QCOMPARE(s.theme, ThemeMode::System);
+        QCOMPARE(s.theme, ThemeMode::Dark); // invalid value falls back to the default (dark)
         QCOMPARE(s.maxSize, 0);
         QCOMPARE(s.fps, limits::kFpsMax);
         QCOMPARE(s.bitrateMbps, limits::kBitrateMbpsMin);

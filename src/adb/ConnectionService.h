@@ -30,7 +30,7 @@ class SettingsStore;
 class ConnectionService : public QObject {
     Q_OBJECT
 public:
-    enum class Task { None, Pair, Connect, Tcpip, Discover, DetectAddress };
+    enum class Task { None, Pair, Connect, Tcpip, Discover, DetectAddress, QrPair };
 
     struct Outcome {
         Task task = Task::None;
@@ -71,6 +71,19 @@ public:
     // Asks adb which phones announce Wireless debugging on the network (mDNS).
     void discover();
 
+    // Pairing with a QR code (phone: Wireless debugging > Pair device with QR code).
+    // startQrPairing() makes a one-time name and password and announces them through
+    // qrPairingStarted(payload); the payload is the text of the QR code. adb is then asked
+    // every few seconds for the pairing service that the phone announces after it scanned the
+    // code, and "adb pair" runs by itself when it shows up. The task ends through finished()
+    // (Task::QrPair) after a successful pairing, a failure, or when nobody scanned the code
+    // in time. cancelQrPairing() ends the wait without a report; it does nothing once the
+    // phone was found and adb is pairing.
+    void startQrPairing();
+    void cancelQrPairing();
+    // The text of the current QR code, empty when no QR pairing is running.
+    QString qrPayload() const;
+
     // TCP/IP workflow. enableTcpip() uses the given address, or reads it from the
     // phone when host is empty, switches the phone to TCP/IP mode and connects.
     void detectAddress(const QString& usbSerial);
@@ -82,6 +95,10 @@ signals:
     void servicesChanged();
     void addressDetected(const QString& host);
     void lastEndpointChanged();
+    // A QR pairing started; payload is the text to show as a QR code.
+    void qrPairingStarted(const QString& payload);
+    // The phone scanned the code and adb is pairing with it now.
+    void qrPhoneFound(const QString& host);
 
 private:
     using AddressCallback = std::function<void(const QString& host)>;
@@ -104,6 +121,10 @@ private:
     void startTcpip(const QString& usbSerial, const wifi::Endpoint& endpoint);
     void queryAddress(const QString& usbSerial, const AddressCallback& done);
     void runDiscover(int attempt);
+    void runPair(Task task, const wifi::Endpoint& endpoint, const QString& code);
+    void pollQr();
+    void finishQrPairing(int token, const Outcome& outcome);
+    void stopQrTimers();
     void rememberEndpoint(const wifi::Endpoint& endpoint);
     // Checks address and port typed by the user; reports the problem and returns false
     // when they are not usable. pairing selects the wording (pairing port or connection port).
@@ -116,6 +137,14 @@ private:
     Task m_task = Task::None;
     int m_token = 0; // bumped by every task, so a late reply of an earlier one is ignored
     QList<wifi::Service> m_services;
+
+    // QR pairing: the one-time service name and password, and the timers that drive the wait.
+    QString m_qrName;
+    QString m_qrPassword;
+    QTimer m_qrPollTimer;
+    QTimer m_qrTimeout;
+    bool m_qrQueryRunning = false;
+    bool m_qrPairing = false; // the phone was found, adb pair is running
 
     // After adb said "connected": wait for the phone to show up in the device list.
     QTimer m_verifyTimer;

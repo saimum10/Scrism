@@ -66,6 +66,11 @@ Sidebar::Sidebar(const QList<Item>& items, const QString& version, const Theme& 
     }
     layout->addStretch(1);
 
+    m_author = new QLabel(QStringLiteral("Saimum"), this);
+    m_author->setObjectName(QStringLiteral("SidebarAuthor"));
+    m_author->setContentsMargins(8, 0, 0, 0);
+    layout->addWidget(m_author);
+
     m_version = new QLabel(tr("Version %1").arg(version), this);
     m_version->setObjectName(QStringLiteral("Muted"));
     m_version->setContentsMargins(8, 0, 0, 0);
@@ -101,6 +106,7 @@ void Sidebar::setCompact(bool compact) {
     m_compact = compact;
     setFixedWidth(compact ? kCompactWidth : kWideWidth);
     m_name->setVisible(!compact);
+    m_author->setVisible(!compact);
     m_version->setVisible(!compact);
     layout()->setContentsMargins(compact ? 8 : 12, 18, compact ? 8 : 12, 12);
     // The 30 px logo sits in the middle of the 44 px that are left in the compact bar.

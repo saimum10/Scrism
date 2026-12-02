@@ -40,7 +40,7 @@ inline constexpr int kBitratesMbps[] = {2, 4, 8, 12, 16, 24, 32};
 } // namespace presets
 
 struct AppSettings {
-    ThemeMode theme = ThemeMode::System;
+    ThemeMode theme = ThemeMode::Dark;
 
     int maxSize = 0; // longest side in pixels, 0 = original
     int fps = 60;

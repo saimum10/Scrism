@@ -11,6 +11,7 @@
 #include "ui/pages/LogPage.h"
 #include "ui/widgets/ElidedLabel.h"
 #include "ui/widgets/ProblemBanner.h"
+#include "ui/widgets/QrCodeView.h"
 #include "ui/widgets/SessionStrip.h"
 #include "ui/widgets/StatusBadge.h"
 #include "ui/widgets/StatusDot.h"
@@ -79,6 +80,33 @@ private slots:
         QTRY_VERIFY(label.toolTip().isEmpty());
         QCOMPARE(label.shownText(), text);
         QVERIFY(label.minimumSizeHint().width() < 60); // never forces the window wider
+    }
+
+    void qrCodeViewEncodesTheTextWithFinderPatterns() {
+        QrCodeView view;
+        QCOMPARE(view.moduleCount(), 0); // nothing to show yet
+        view.setText("WIFI:T:ADB;S:scrism-AbCd234567;P:xY7mK2pQ9nRt;;");
+        const int n = view.moduleCount();
+        QVERIFY(n >= 21 && n <= 57 && (n - 21) % 4 == 0);
+        // The three corner squares of every QR code: dark ring, light ring, dark center.
+        for (const QPoint corner : {QPoint(0, 0), QPoint(n - 7, 0), QPoint(0, n - 7)}) {
+            QVERIFY(view.isDark(corner.x(), corner.y()));
+            QVERIFY(view.isDark(corner.x() + 6, corner.y() + 6));
+            QVERIFY(!view.isDark(corner.x() + 1, corner.y() + 1));
+            QVERIFY(view.isDark(corner.x() + 3, corner.y() + 3));
+        }
+        view.resize(300, 300);
+        const QImage image = view.grab().toImage();
+        const int total = n + 8; // the quiet zone is four modules on each side
+        const int scale = 300 / total;
+        const int origin = (300 - total * scale) / 2;
+        QCOMPARE(image.pixelColor(origin + scale / 2, origin + scale / 2), QColor(Qt::white));
+        const int first = origin + 4 * scale + scale / 2; // middle of the first module
+        QCOMPARE(image.pixelColor(first, first), QColor(Qt::black));
+        view.setText(QString(5000, 'x')); // too long for a QR code
+        QCOMPARE(view.moduleCount(), 0);
+        view.setText(QString());
+        QCOMPARE(view.moduleCount(), 0);
     }
 
     void statusBadgeKeepsItsKindWhenNothingChanged() {

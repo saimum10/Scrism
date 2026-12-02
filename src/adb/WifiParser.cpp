@@ -252,6 +252,10 @@ bool tcpipSucceeded(const QString& text) {
     return text.toLower().contains(QLatin1String("restarting in tcp mode"));
 }
 
+QString qrPairingPayload(const QString& name, const QString& password) {
+    return QStringLiteral("WIFI:T:ADB;S:%1;P:%2;;").arg(name, password);
+}
+
 QList<Service> parseMdnsServices(const QString& text) {
     static const QRegularExpression line(
         QStringLiteral(R"(^(.*?)\s+(_adb[A-Za-z0-9\-]*\._tcp)\.?\s+(\S+)$)"));

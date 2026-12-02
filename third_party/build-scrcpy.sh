@@ -127,7 +127,7 @@ FFmpeg and libusb are under the LGPL. Their source is at the addresses above (th
 the build used). You may replace them: build scrcpy again from the commit above, with your own
 versions of these libraries, and put the result in bin/scrcpy (Scrism starts the scrcpy it
 finds in bin/, or the one chosen under Settings > scrcpy). The exact steps this package was
-built with are in the Scrism source, docs/RELEASE.md and third_party/.
+built with are in the Scrism source and in third_party/.
 
 adb is not built from source. It is the program from Google's Android SDK Platform-Tools:
 TXT

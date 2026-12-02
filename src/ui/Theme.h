@@ -43,8 +43,8 @@ private:
     mutable QString m_template; // theme.qss, read once
     bool m_applied = false; // apply() has run at least once
     bool m_appliedDark = false;
-    ThemeMode m_mode = ThemeMode::System;
-    bool m_dark = false;
+    ThemeMode m_mode = ThemeMode::Dark;
+    bool m_dark = true;
     Colors m_colors;
 };
 

@@ -5,6 +5,7 @@
 #include "core/Logger.h"
 #include "core/SettingsStore.h"
 
+#include <QRandomGenerator>
 #include <QTimer>
 
 namespace scrism {
@@ -26,6 +27,13 @@ constexpr int kRetryDelayMs = 1000;
 // The mDNS backend of adb needs a moment after the server started before it knows the phones.
 constexpr int kDiscoverAttempts = 2;
 constexpr int kDiscoverRetryDelayMs = 1500;
+// QR pairing: how often adb is asked for the pairing service of the phone, how long the code
+// stays valid, and the pause after pairing before the connection port is looked up.
+constexpr int kQrPollMs = 2000;
+constexpr int kQrTimeoutMs = 120000;
+constexpr int kAfterPairDelayMs = 1200;
+constexpr int kQrNameLength = 10;
+constexpr int kQrPasswordLength = 12;
 
 QString allText(const AdbResult& r) {
     return r.out + QLatin1Char('\n') + r.err;
@@ -68,6 +76,20 @@ wifi::Problem badPort(bool pairing) {
                               "use 5555 for the TCP/IP mode."));
 }
 
+// Letters and digits only, without look-alikes (0/O, 1/l/I): safe inside the QR text and
+// readable if someone has to type the name.
+QString randomText(int length) {
+    static const QString alphabet =
+        QStringLiteral("abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789");
+    QString text;
+    text.reserve(length);
+    for (int i = 0; i < length; ++i) {
+        text.append(alphabet.at(
+            static_cast<int>(QRandomGenerator::system()->bounded(alphabet.size()))));
+    }
+    return text;
+}
+
 wifi::Problem noPhoneAddress() {
     return makeProblem(
         wifi::Failure::NoPhoneAddress,
@@ -90,8 +112,27 @@ wifi::Problem noUsbPhone() {
 
 ConnectionService::ConnectionService(DeviceManager& devices, SettingsStore& store,
                                      QObject* parent)
-    : QObject(parent), m_devices(devices), m_store(store), m_verifyTimer(this) {
+    : QObject(parent),
+      m_devices(devices),
+      m_store(store),
+      m_qrPollTimer(this),
+      m_qrTimeout(this),
+      m_verifyTimer(this) {
     qRegisterMetaType<scrism::ConnectionService::Outcome>();
+
+    m_qrPollTimer.setInterval(kQrPollMs);
+    connect(&m_qrPollTimer, &QTimer::timeout, this, &ConnectionService::pollQr);
+    m_qrTimeout.setSingleShot(true);
+    connect(&m_qrTimeout, &QTimer::timeout, this, [this] {
+        if (m_task != Task::QrPair || m_qrPairing) {
+            return;
+        }
+        fail(Task::QrPair,
+             makeProblem(wifi::Failure::QrTimeout, tr("The QR code was not scanned in time."),
+                         tr("No phone announced itself for this code within two minutes."),
+                         tr("Open \"Pair device with QR code\" on the phone (the phone and this "
+                            "computer must be on the same Wi-Fi) and press New QR code.")));
+    });
 
     m_verifyTimer.setSingleShot(true);
     connect(&m_verifyTimer, &QTimer::timeout, this, [this] { checkVerify(true); });
@@ -203,6 +244,7 @@ void ConnectionService::fail(Task task, const wifi::Problem& problem,
 void ConnectionService::finish(const Outcome& outcome) {
     m_verifyActive = false;
     m_verifyTimer.stop();
+    stopQrTimers();
     m_task = Task::None;
     emit busyChanged();
     report(outcome);
@@ -277,29 +319,37 @@ void ConnectionService::pair(const QString& host, int port, const QString& code)
         return;
     }
     logInfo(kCategory, tr("Pairing with %1").arg(endpoint.toString()));
+    runPair(Task::Pair, endpoint, pairingCode);
+}
 
+// Runs "adb pair" for the task that is running now (Pair, or QrPair once the phone was found).
+void ConnectionService::runPair(Task task, const wifi::Endpoint& endpoint, const QString& code) {
     const int token = m_token;
     m_devices.client().run(
-        {QStringLiteral("pair"), endpoint.toString(), pairingCode}, kPairTimeoutMs, this,
-        [this, token, endpoint](const AdbResult& r) {
+        {QStringLiteral("pair"), endpoint.toString(), code}, kPairTimeoutMs, this,
+        [this, token, task, endpoint](const AdbResult& r) {
             if (!current(token)) {
                 return;
             }
             if (!r.started) {
-                fail(Task::Pair, notStarted(r), endpoint);
+                fail(task, notStarted(r), endpoint);
                 return;
             }
             const QString text = allText(r);
             if (!r.timedOut && wifi::parsePairReply(text).ok) {
                 Outcome o;
-                o.task = Task::Pair;
+                o.task = task;
                 o.ok = true;
                 o.endpoint = endpoint;
                 o.message = tr("Paired with %1").arg(endpoint.host);
+                if (task == Task::QrPair) {
+                    finishQrPairing(token, o);
+                    return;
+                }
                 finish(o);
                 return;
             }
-            fail(Task::Pair, wifi::explainPairFailure(text, r.timedOut), endpoint);
+            fail(task, wifi::explainPairFailure(text, r.timedOut), endpoint);
         },
         tr("pair %1 ******").arg(endpoint.toString()));
 }
@@ -536,6 +586,135 @@ void ConnectionService::runDiscover(int attempt) {
                            static_cast<int>(found.size()));
             finish(o);
         });
+}
+
+// ---- Pairing with a QR code ----
+
+QString ConnectionService::qrPayload() const {
+    if (m_task != Task::QrPair || m_qrName.isEmpty()) {
+        return {};
+    }
+    return wifi::qrPairingPayload(m_qrName, m_qrPassword);
+}
+
+void ConnectionService::startQrPairing() {
+    if (busy()) {
+        return;
+    }
+    if (const auto b = blocker()) {
+        reject(Task::QrPair, *b);
+        return;
+    }
+    if (const auto b = pairingBlocker()) {
+        reject(Task::QrPair, *b);
+        return;
+    }
+    if (!begin(Task::QrPair)) {
+        return;
+    }
+    // A new name and password for every code: an old code on a screenshot is worth nothing.
+    m_qrName = QStringLiteral("scrism-") + randomText(kQrNameLength);
+    m_qrPassword = randomText(kQrPasswordLength);
+    m_qrQueryRunning = false;
+    m_qrPairing = false;
+    logInfo(kCategory, tr("Waiting for the phone to scan the QR code"));
+    m_qrPollTimer.start();
+    m_qrTimeout.start(kQrTimeoutMs);
+    emit qrPairingStarted(qrPayload());
+    pollQr();
+}
+
+void ConnectionService::cancelQrPairing() {
+    if (m_task != Task::QrPair || m_qrPairing) {
+        return;
+    }
+    ++m_token; // a late reply of the running query is ignored
+    stopQrTimers();
+    m_task = Task::None;
+    logInfo(kCategory, tr("QR pairing was cancelled"));
+    emit busyChanged();
+}
+
+void ConnectionService::stopQrTimers() {
+    m_qrPollTimer.stop();
+    m_qrTimeout.stop();
+    m_qrQueryRunning = false;
+    m_qrPairing = false;
+    m_qrName.clear();
+    m_qrPassword.clear();
+}
+
+// One look at the services on the network. The phone announces a pairing service named like
+// the QR code as soon as it has scanned it.
+void ConnectionService::pollQr() {
+    if (m_task != Task::QrPair || m_qrQueryRunning || m_qrPairing) {
+        return;
+    }
+    m_qrQueryRunning = true;
+    const int token = m_token;
+    m_devices.client().run(
+        {QStringLiteral("mdns"), QStringLiteral("services")}, kDiscoverTimeoutMs, this,
+        [this, token](const AdbResult& r) {
+            if (!current(token)) {
+                return;
+            }
+            m_qrQueryRunning = false;
+            if (!r.started) {
+                fail(Task::QrPair, notStarted(r));
+                return;
+            }
+            if (r.timedOut) {
+                return; // the next tick asks again
+            }
+            const QString text = allText(r);
+            if (!r.ok() || wifi::mdnsUnavailable(text)) {
+                fail(Task::QrPair,
+                     makeProblem(wifi::Failure::MdnsUnavailable,
+                                 tr("This adb cannot search the network for phones."),
+                                 r.failureText(),
+                                 tr("Pair with the six-digit pairing code instead: the phone "
+                                    "shows the address, port and code in its pairing dialog.")));
+                return;
+            }
+            for (const wifi::Service& s : wifi::parseMdnsServices(text)) {
+                if (s.kind != wifi::Service::Kind::Pairing || s.name != m_qrName) {
+                    continue;
+                }
+                m_qrPairing = true;
+                m_qrPollTimer.stop();
+                m_qrTimeout.stop();
+                logInfo(kCategory, tr("The phone scanned the QR code, pairing with %1")
+                                       .arg(s.endpoint.toString()));
+                emit qrPhoneFound(s.endpoint.host);
+                runPair(Task::QrPair, s.endpoint, m_qrPassword);
+                return;
+            }
+        });
+}
+
+// Paired by QR: the phone announces its connection port a moment later. Look it up once so
+// the page can fill in the Connect fields, then report.
+void ConnectionService::finishQrPairing(int token, const Outcome& outcome) {
+    QTimer::singleShot(kAfterPairDelayMs, this, [this, token, outcome] {
+        if (!current(token)) {
+            return;
+        }
+        m_devices.client().run(
+            {QStringLiteral("mdns"), QStringLiteral("services")}, kDiscoverTimeoutMs, this,
+            [this, token, outcome](const AdbResult& r) {
+                if (!current(token)) {
+                    return;
+                }
+                if (r.ok() && !wifi::mdnsUnavailable(allText(r))) {
+                    const QList<wifi::Service> found = wifi::parseMdnsServices(allText(r));
+                    if (!found.isEmpty()) {
+                        m_services = found;
+                        emit servicesChanged();
+                    }
+                }
+                finish(outcome);
+            });
+    });
 }
 
 // ---- Classic TCP/IP ----

@@ -75,6 +75,7 @@ case "$1" in
     # Like the real adb, every answer has exit code 0; only the text differs.
     case "$3" in
       123456) echo "Successfully paired to $2 [guid=adb-FAKE-abcdef]" ;;
+      ????????????) echo "Successfully paired to $2 [guid=adb-FAKE-qrqrqr]" ;; # a QR password
       000000) echo "Failed: Wrong password or connection was dropped." ;;
       *) echo "Failed: Unable to start pairing client." ;;
     esac ;;
@@ -96,6 +97,11 @@ case "$1" in
     case "$FAKE_ADB_MDNS" in
       unavailable) echo "ERROR: mdns discovery unavailable" >&2; exit 1 ;;
       empty) echo "List of discovered mdns services" ;;
+      qr:*)
+        # a phone that scanned the QR code: its pairing service is named like the code
+        echo "List of discovered mdns services"
+        printf '%s\t_adb-tls-pairing._tcp\t192.168.0.7:38000\n' "${FAKE_ADB_MDNS#qr:}"
+        printf 'adb-QRPHONE-xyz\t_adb-tls-connect._tcp\t192.168.0.7:42000\n' ;;
       *)
         echo "List of discovered mdns services"
         printf 'adb-R58M123ABC-AbCdEf\t_adb-tls-connect._tcp\t192.168.0.5:41123\n'

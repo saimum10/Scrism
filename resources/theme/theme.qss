@@ -25,6 +25,13 @@ QLabel#AppName {
     font-weight: 600;
 }
 
+/* Slightly larger than the version text below it. */
+QLabel#SidebarAuthor {
+    font-size: 11pt;
+    font-weight: 300;
+    color: @sidebarText;
+}
+
 QPushButton#NavButton {
     text-align: left;
     padding: 8px 12px;
@@ -181,6 +188,10 @@ QPushButton:focus {
 QPushButton:disabled {
     color: @muted;
     background: transparent;
+}
+
+QPushButton#QrPairButton {
+    padding: 4px 8px;
 }
 
 QPushButton[primary="true"] {

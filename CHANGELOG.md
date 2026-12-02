@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+* Connection > Wireless debugging: a QR code icon next to "1. Pair" opens a dialog with a QR
+  code. On the phone, "Pair device with QR code" scans it; Scrism finds the pairing service the
+  phone announces and runs `adb pair` by itself, so no IP address, port or code has to be typed.
+  Every code is new (random name and password), valid for two minutes. The QR encoder is the
+  MIT-licensed qrcodegen library by Project Nayuki (`src/third_party/qrcodegen`).
+
 ## 0.10.0 - Phase 10: GitHub Actions and release
 
 Automated release (`.github/workflows/release.yml`)
@@ -49,7 +57,7 @@ Tests
   adb) and passed `verify-bundle.sh` and `smoke-test.sh`.
 
 Not run yet: the workflows themselves (no GitHub here), the scrcpy source build, the Gradle build
-of the server. See [docs/RELEASE.md](docs/RELEASE.md).
+of the server.
 
 ## 0.9.0 - Phase 9: Portable packaging
 
@@ -90,7 +98,7 @@ Tests
   package without libraries and without an error.
 
 Not done in this phase: building the real scrcpy and dependencies, GitHub Actions, a "create
-shortcut" button and an About page. See [docs/PACKAGING.md](docs/PACKAGING.md).
+shortcut" button and an About page.
 
 ## 0.8.0 - Phase 8: Complete GUI and optimization
 

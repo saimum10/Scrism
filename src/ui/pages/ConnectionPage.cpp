@@ -2,11 +2,14 @@
 
 #include "adb/DeviceManager.h"
 #include "core/SettingsStore.h"
+#include "ui/Icons.h"
 #include "ui/widgets/DeviceList.h"
 #include "ui/widgets/FormHelpers.h"
 #include "ui/widgets/NoticeBox.h"
+#include "ui/widgets/QrPairDialog.h"
 #include "ui/widgets/StatusBadge.h"
 
+#include <QEvent>
 #include <QFormLayout>
 #include <QHBoxLayout>
 #include <QIntValidator>
@@ -109,6 +112,7 @@ ConnectionPage::ConnectionPage(DeviceManager& devices, ConnectionService& servic
     connect(m_pairButton, &QPushButton::clicked, this, [this] {
         m_service.pair(m_pairHost->text(), m_pairPort->text().toInt(), m_pairCode->text());
     });
+    connect(m_qrButton, &QPushButton::clicked, this, &ConnectionPage::openQrDialog);
     connect(m_connectButton, &QPushButton::clicked, this, [this] {
         m_service.connectTo(m_connectHost->text(), m_connectPort->text().toInt());
     });
@@ -204,7 +208,16 @@ QWidget* ConnectionPage::buildWirelessTab() {
 
     auto* pairTitle = new QLabel(tr("1. Pair (once for each computer)"));
     pairTitle->setObjectName(QStringLiteral("CardTitle"));
-    layout->addWidget(pairTitle);
+    auto* pairHeader = new QHBoxLayout();
+    pairHeader->addWidget(pairTitle);
+    pairHeader->addStretch(1);
+    m_qrButton = new QPushButton();
+    m_qrButton->setObjectName(QStringLiteral("QrPairButton"));
+    m_qrButton->setAccessibleName(tr("Pair with QR code"));
+    m_qrButton->setIconSize(QSize(20, 20));
+    pairHeader->addWidget(m_qrButton);
+    layout->addLayout(pairHeader);
+    updateQrIcon();
     auto* pairForm = form::makeForm(this);
     m_pairHost = ipField(QStringLiteral("PairHost"), this);
     m_pairPort = portField(QStringLiteral("PairPort"), QStringLiteral("37000"), this);
@@ -306,6 +319,27 @@ QWidget* ConnectionPage::buildTcpipTab() {
     return tab;
 }
 
+void ConnectionPage::updateQrIcon() {
+    const QColor color = palette().color(QPalette::ButtonText);
+    m_qrButton->setIcon(icons::load(QStringLiteral("qr"), color));
+}
+
+void ConnectionPage::changeEvent(QEvent* event) {
+    SectionPage::changeEvent(event);
+    if (m_qrButton && (event->type() == QEvent::PaletteChange ||
+                       event->type() == QEvent::ApplicationPaletteChange)) {
+        updateQrIcon();
+    }
+}
+
+// The QR code of the pairing dialog replaces typing address, port and code.
+void ConnectionPage::openQrDialog() {
+    auto* dialog = new QrPairDialog(m_service, this);
+    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    dialog->open();
+    dialog->start();
+}
+
 void ConnectionPage::setEndpoint(QLineEdit* host, QLineEdit* port,
                                  const wifi::Endpoint& endpoint) {
     host->setText(endpoint.host);
@@ -358,7 +392,7 @@ void ConnectionPage::onFinished(const ConnectionService::Outcome& o) {
                                                                               : m_wirelessResult;
     if (o.ok) {
         QString text = o.message;
-        if (o.task == Task::Pair) {
+        if (o.task == Task::Pair || o.task == Task::QrPair) {
             text += tr(". Now connect with the IP address and port from the main Wireless "
                        "debugging screen.");
             m_pairCode->clear();
@@ -377,7 +411,7 @@ void ConnectionPage::onFinished(const ConnectionService::Outcome& o) {
     using wifi::Failure;
     const bool soft = o.failure == Failure::DeviceUnauthorized ||
                       o.failure == Failure::DeviceOffline || o.failure == Failure::NotListed ||
-                      o.failure == Failure::NothingFound;
+                      o.failure == Failure::NothingFound || o.failure == Failure::QrTimeout;
     box->setNotice(o.guidance.text(), soft ? Kind::Warning : Kind::Error);
 }
 
@@ -449,6 +483,10 @@ void ConnectionPage::updateState() {
                            wifi::isValidPairingCode(m_pairCode->text());
     m_pairButton->setEnabled(ready && !pairingBlock && pairInput);
     m_pairButton->setToolTip(pairingBlock ? pairingBlock->guidance.text() : QString());
+    m_qrButton->setEnabled(ready && !pairingBlock);
+    m_qrButton->setToolTip(pairingBlock ? pairingBlock->guidance.text()
+                                        : tr("Pair with a QR code: the phone scans it, no IP "
+                                             "address, port or code to type."));
     m_connectButton->setEnabled(ready && wifi::isValidIpv4(m_connectHost->text()) &&
                                 wifi::isValidPort(m_connectPort->text().toInt()));
     m_wifiReconnect->setEnabled(ready && m_service.reconnectTarget().isValid());
@@ -486,6 +524,7 @@ void ConnectionPage::updateState() {
             m_tcpResult->setNotice(tr("Reading the address of the phone..."),
                                    NoticeBox::Kind::Info);
             break;
+        case Task::QrPair: // the QR dialog shows this one
         case Task::None:
             break;
     }

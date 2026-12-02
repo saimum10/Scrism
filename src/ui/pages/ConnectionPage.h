@@ -29,6 +29,10 @@ public:
                    QWidget* parent = nullptr);
 
     QTabWidget* tabs() const { return m_tabs; }
+    QPushButton* qrButton() const { return m_qrButton; }
+
+protected:
+    void changeEvent(QEvent* event) override;
 
 private:
     QWidget* buildUsbTab();
@@ -40,6 +44,8 @@ private:
     void rebuildFound();
     void useFoundService();
     void showLastEndpoint();
+    void openQrDialog();
+    void updateQrIcon();
     static void setEndpoint(QLineEdit* host, QLineEdit* port, const wifi::Endpoint& endpoint);
 
     DeviceManager& m_devices;
@@ -63,6 +69,7 @@ private:
     QLineEdit* m_pairPort = nullptr;
     QLineEdit* m_pairCode = nullptr;
     QPushButton* m_pairButton = nullptr;
+    QPushButton* m_qrButton = nullptr;
     QLineEdit* m_connectHost = nullptr;
     QLineEdit* m_connectPort = nullptr;
     QPushButton* m_connectButton = nullptr;

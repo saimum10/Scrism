@@ -8,6 +8,7 @@
 #include <QFile>
 #include <QSignalSpy>
 #include <QTemporaryDir>
+#include <QRegularExpression>
 #include <QtTest>
 #include <memory>
 
@@ -362,6 +363,95 @@ private slots:
         QVERIFY(!o.ok);
         QCOMPARE(int(o.failure), int(Failure::MdnsUnavailable));
         QVERIFY(o.guidance.action.contains("by hand"));
+    }
+
+    // ---- pairing with a QR code
+
+    static QStringList qrParts(const QString& payload) {
+        static const QRegularExpression re(QStringLiteral("^WIFI:T:ADB;S:([A-Za-z0-9-]+);P:([A-Za-z0-9]+);;$"));
+        const QRegularExpressionMatch m = re.match(payload);
+        return m.hasMatch() ? QStringList{m.captured(1), m.captured(2)} : QStringList{};
+    }
+
+    void aQrCodeLeadsToPairingWhenThePhoneAnnouncesItself() {
+        startAdb();
+        QSignalSpy started(m_service.get(), &ConnectionService::qrPairingStarted);
+        QSignalSpy found(m_service.get(), &ConnectionService::qrPhoneFound);
+        QSignalSpy spy(m_service.get(), &ConnectionService::finished);
+        m_service->startQrPairing();
+        QVERIFY(m_service->busy());
+        QCOMPARE(started.count(), 1);
+        const QString payload = started.at(0).at(0).toString();
+        QCOMPARE(m_service->qrPayload(), payload);
+        const QStringList parts = qrParts(payload);
+        QCOMPARE(parts.size(), 2);
+        // Nobody scanned yet: adb is only asked what is on the network.
+        QTRY_VERIFY_WITH_TIMEOUT(callsStarting("mdns services") >= 1, 5000);
+        QCOMPARE(callsStarting("pair "), 0);
+
+        qputenv("FAKE_ADB_MDNS", ("qr:" + parts[0]).toUtf8());
+        ConnectionService::Outcome o;
+        waitFor(spy, &o, 15000);
+        QVERIFY2(o.ok, qPrintable(o.message));
+        QCOMPARE(int(o.task), int(Task::QrPair));
+        QCOMPARE(o.endpoint.toString(), QString("192.168.0.7:38000"));
+        QCOMPARE(found.count(), 1);
+        QVERIFY(called("pair 192.168.0.7:38000 " + parts[1]));
+        QVERIFY(!m_service->busy());
+        QVERIFY(m_service->qrPayload().isEmpty());
+        // The connection port of the phone is known for the Connect fields.
+        bool hasConnect = false;
+        for (const auto& s : m_service->services()) {
+            hasConnect |= s.kind == wifi::Service::Kind::Connect && s.endpoint.port == 42000;
+        }
+        QVERIFY(hasConnect);
+    }
+
+    void everyQrCodeIsNew() {
+        startAdb();
+        QSignalSpy started(m_service.get(), &ConnectionService::qrPairingStarted);
+        m_service->startQrPairing();
+        m_service->cancelQrPairing();
+        m_service->startQrPairing();
+        QCOMPARE(started.count(), 2);
+        QVERIFY(started.at(0).at(0).toString() != started.at(1).at(0).toString());
+        m_service->cancelQrPairing();
+    }
+
+    void cancellingAQrPairingEndsTheWaitQuietly() {
+        startAdb();
+        QSignalSpy spy(m_service.get(), &ConnectionService::finished);
+        m_service->startQrPairing();
+        QVERIFY(m_service->busy());
+        m_service->cancelQrPairing();
+        QVERIFY(!m_service->busy());
+        QVERIFY(m_service->qrPayload().isEmpty());
+        QTest::qWait(300);
+        QCOMPARE(spy.count(), 0);
+    }
+
+    void qrPairingNeedsAWorkingAdb() {
+        QSignalSpy started(m_service.get(), &ConnectionService::qrPairingStarted);
+        QSignalSpy spy(m_service.get(), &ConnectionService::finished);
+        m_service->startQrPairing(); // adb is not started
+        ConnectionService::Outcome o;
+        waitFor(spy, &o);
+        QVERIFY(!o.ok);
+        QCOMPARE(int(o.task), int(Task::QrPair));
+        QCOMPARE(started.count(), 0);
+        QVERIFY(!m_service->busy());
+    }
+
+    void qrPairingWithoutMdnsSupportPointsToTheCode() {
+        qputenv("FAKE_ADB_MDNS", "unavailable");
+        startAdb();
+        QSignalSpy spy(m_service.get(), &ConnectionService::finished);
+        m_service->startQrPairing();
+        ConnectionService::Outcome o;
+        waitFor(spy, &o);
+        QVERIFY(!o.ok);
+        QCOMPARE(int(o.failure), int(Failure::MdnsUnavailable));
+        QVERIFY(!m_service->busy());
     }
 
     // ---- classic TCP/IP

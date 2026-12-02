@@ -240,7 +240,7 @@ private slots:
         QVERIFY(args.contains("exclusive_caps=1"));
         QVERIFY(args.contains("card_label=Scrism Camera")); // one argument, no quoting needed
         const QString text = loadModuleCommandText(12);
-        QVERIFY(text.startsWith("pkexec modprobe v4l2loopback"));
+        QVERIFY(text.startsWith("sudo modprobe v4l2loopback"));
         QVERIFY(text.contains("video_nr=12"));
         QVERIFY(text.contains("card_label=\"Scrism Camera\""));
     }

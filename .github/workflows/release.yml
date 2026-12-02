@@ -9,7 +9,7 @@ name: Release
 #
 # The version is the tag you give: v1.2.3, or v1.2.3-rc1 for a pre-release. The build sets it in
 # the program and the package name; CMakeLists.txt does not have to say the same. The notes come
-# from the CHANGELOG.md section of the version, if there is one. See docs/RELEASE.md.
+# from the CHANGELOG.md section of the version, if there is one.
 
 on:
   push:

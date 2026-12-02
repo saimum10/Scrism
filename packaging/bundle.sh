@@ -14,7 +14,7 @@
 #       takes scrcpy and adb from PATH (Debian: apt install scrcpy adb). For a package to try
 #       on your own machine; a release is built from the pinned sources instead.
 #
-# Layout of the package (see docs/PACKAGING.md):
+# Layout of the package:
 #   Scrism  bin/  lib/  plugins/  share/  licenses/            (data/ appears on first run)
 
 set -euo pipefail

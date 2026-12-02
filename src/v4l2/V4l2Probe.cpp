@@ -322,7 +322,7 @@ QStringList loadModuleArguments(int videoNumber) {
 }
 
 QString loadModuleCommandText(int videoNumber) {
-    return QStringLiteral("pkexec modprobe v4l2loopback devices=1 video_nr=%1 "
+    return QStringLiteral("sudo modprobe v4l2loopback devices=1 video_nr=%1 "
                           "exclusive_caps=1 card_label=\"Scrism Camera\"")
         .arg(videoNumber);
 }

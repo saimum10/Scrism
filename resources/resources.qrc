@@ -8,6 +8,7 @@
         <file>icons/settings.svg</file>
         <file>icons/logs.svg</file>
         <file>icons/refresh.svg</file>
+        <file>icons/qr.svg</file>
         <file alias="icons/app/scrism-16.png">desktop/icons/hicolor/16x16/apps/scrism.png</file>
         <file alias="icons/app/scrism-22.png">desktop/icons/hicolor/22x22/apps/scrism.png</file>
         <file alias="icons/app/scrism-24.png">desktop/icons/hicolor/24x24/apps/scrism.png</file>
