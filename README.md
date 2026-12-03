@@ -4,7 +4,7 @@
 
 <h1 align="center">Scrism</h1>
 
-Portable Android screen and camera mirroring for Linux.
+Portable Android screen and camera mirroring for Linux & Windows.
 
 Scrism is a desktop app (Qt 6) with a simple interface on top of the official
 [scrcpy](https://github.com/Genymobile/scrcpy). You can see and control your phone screen on the
